@@ -1,3 +1,4 @@
+import { HARI, WARNA_JENIS, type BulanTakwim } from './takwim'
 import { paletIkut, warnaBahagian, type RekaBuku } from './tema'
 import type { KumpulanGuruBuku } from './buku'
 import type { Konteks } from './indeks'
@@ -330,7 +331,7 @@ export function binaCarta(k: Konteks, data: BidangEksport[]): Carta {
 }
 
 // ───────────────────────── BUKU PENGURUSAN (Word) ─────────────────────────
-export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta, seksyen: { tajuk: string; isi: string | null; imej: string | null; bidang_id?: string | null }[] = [], reka?: RekaBuku, guru: KumpulanGuruBuku[] = []) {
+export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta, seksyen: { tajuk: string; isi: string | null; imej: string | null; bidang_id?: string | null }[] = [], reka?: RekaBuku, guru: KumpulanGuruBuku[] = [], takwim: BulanTakwim[] | null = null, bidangTakwim: { id: string; nama: string }[] = []) {
   const pl = paletIkut(reka?.palet)
   const huruf = (i: number) => String.fromCharCode(65 + i)
   const mula = 1  // Bahagian A = Pengenalan & Maklumat Sekolah (sentiasa ada)
@@ -466,6 +467,43 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
         j.bidangTugas.forEach((t, i) => anak.push(new Paragraph({ indent: { left: 360, hanging: 260 }, spacing: { after: 30 }, children: [new TextRun({ text: `${i + 1}.  ${t}`, size: 19 })] })))
       }
     }
+  }
+
+  // Takwim Tahunan — bahagian terakhir, satu jadual setiap bulan
+  if (takwim) {
+    const ti = data.length + mula, w = warnaBahagian(pl, ti)
+    const wBidang = (id: string) => { const i = data.findIndex((x) => x.id === id); return i >= 0 ? warnaBahagian(pl, i + mula) : pl.utama }
+    anak.push(new Paragraph({ children: [new PageBreak()] }))
+    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: w, color: 'auto' }, children: [new TextRun({ text: `BAHAGIAN ${huruf(ti)}: TAKWIM TAHUNAN ${s.tahun_semasa}` })] }))
+    const lebar = [7, 11, 7], baki = (100 - 25) / Math.max(1, bidangTakwim.length)
+    const selT = (teks: string[], o: { fill?: string; putih?: boolean; bold?: boolean; span?: number; lebar?: number; tengah?: boolean } = {}) => new TableCell({
+      borders: sempadan, columnSpan: o.span, width: o.lebar ? { size: o.lebar, type: WidthType.PERCENTAGE } : undefined,
+      shading: o.fill ? { type: ShadingType.CLEAR, fill: o.fill, color: 'auto' } : undefined,
+      children: (teks.length ? teks : ['']).map((t) => new Paragraph({ alignment: o.tengah ? AlignmentType.CENTER : undefined, children: [new TextRun({ text: t, size: 15, bold: o.bold, color: o.putih ? 'FFFFFF' : undefined })] })),
+    })
+    takwim.forEach((m, mi) => {
+      if (mi > 0) anak.push(new Paragraph({ children: [new PageBreak()] }))
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { after: 100 }, children: [new TextRun({ text: `${m.nama.toUpperCase()} ${s.tahun_semasa}`, color: w })] }))
+      anak.push(new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [
+          new TableRow({ tableHeader: true, children: [
+            ...['Tarikh', 'Hari', 'Mgu'].map((t, i) => selT([t], { fill: w, putih: true, bold: true, lebar: lebar[i], tengah: true })),
+            ...bidangTakwim.map((b) => selT([b.nama.toUpperCase()], { fill: wBidang(b.id), putih: true, bold: true, lebar: baki, tengah: true })),
+          ] }),
+          ...m.baris.map((r) => {
+            const h = r.info
+            const fill = h.status === 'cuti' ? WARNA_JENIS[h.jenisCuti ?? 'cuti_sekolah'].hex : h.status === 'sekolah' ? undefined : 'F1F5F9'
+            const kosong = r.sel.every((x) => !x.length)
+            const asas = [selT([String(Number(h.tarikh.slice(8)))], { fill, bold: true, tengah: true }), selT([HARI[h.hari]], { fill }), selT([h.awalMinggu ? `M${h.minggu}` : ''], { fill, bold: true, tengah: true })]
+            const isi = kosong && h.label.length
+              ? [selT([h.label.join(' · ')], { fill, bold: true, span: bidangTakwim.length, tengah: true })]
+              : r.sel.map((akt, i) => selT([...(i === 0 && h.label.length ? [h.label.join(' · ')] : []), ...akt.map((t) => `• ${t}`)], { fill }))
+            return new TableRow({ cantSplit: true, children: [...asas, ...isi] })
+          }),
+        ],
+      }))
+    })
   }
 
   const doc = new Document({

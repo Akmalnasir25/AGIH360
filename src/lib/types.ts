@@ -99,6 +99,12 @@ export interface LogAudit { id: string | number; masa: string; pengguna: string 
 /** Seksyen Bab Pengenalan dalam Buku Pengurusan */
 export interface SeksyenBuku { id: string; tajuk: string; isi: string | null; imej: string | null; susunan: number; /** null = Bahagian A; selainnya bab bidang tersebut */ bidang_id?: string | null }
 
+/** Aktiviti takwim — satu baris setiap aktiviti, ikut bidang (lajur takwim). */
+export interface Takwim { id: string; tahun: number; tarikh: string; tarikh_tamat: string | null; bidang_id: string | null; aktiviti: string; susunan: number }
+/** Jenis hari khas kalendar: penggal (julat hari persekolahan), cuti, atau ganti (hari sekolah ganti). */
+export type JenisKalendar = 'penggal' | 'cuti_sekolah' | 'cuti_tambahan' | 'cuti_umum' | 'cuti_negeri' | 'cuti_peristiwa' | 'hari_sekolah'
+export interface KalendarHari { id: string; tahun: number; tarikh_mula: string; tarikh_tamat: string; nama: string; jenis: JenisKalendar }
+
 export interface MaklumBalas { id: string; guru_id: string; tahun: number; mesej: string; status: 'baru' | 'selesai'; balasan: string | null; dicipta: string }
 
 /** Semua data satu sekolah untuk satu tahun — dimuat sekali, dikira di pelayar. */
@@ -120,4 +126,7 @@ export interface DataSekolah {
   log: LogAudit[]
   maklumBalas: MaklumBalas[]
   buku: SeksyenBuku[]
+  /** Takwim tahun semasa (kosong jika jadual belum wujud) */
+  takwim: Takwim[]
+  kalendar: KalendarHari[]
 }

@@ -26,8 +26,8 @@ export default function TugasSaya() {
         supabase.rpc('jumlah_skor_slot', { p_school: id }),
       ]).then(([a, b]) => {
         const rows = (a.data ?? []) as { saya: boolean; masa: number; kelas_peperiksaan: boolean; dikira: boolean; faktor_gred: number; skor: number; relief: number; luar: number }[]
-        // Sama seperti binaKonteks: relief → masa; tugas luar lain → skor & sasaran purata
-        const baris: BarisIndeks[] = rows.map((r, i) => ({ id: r.saya ? guruSaya : `x${i}`, masa: Number(r.masa), relief: Number(r.relief), kelas_peperiksaan: r.kelas_peperiksaan, dikira: r.dikira, faktor_gred: Number(r.faktor_gred), skor: Number(r.skor) + Number(r.luar) }))
+        // Sama seperti binaKonteks: relief tidak dikira; tugas luar → skor & sasaran purata
+        const baris: BarisIndeks[] = rows.map((r, i) => ({ id: r.saya ? guruSaya : `x${i}`, masa: Number(r.masa), relief: 0, kelas_peperiksaan: r.kelas_peperiksaan, dikira: r.dikira, faktor_gred: Number(r.faktor_gred), skor: Number(r.skor) + Number(r.luar) }))
         const jumlahLuar = rows.reduce((x, r) => x + Number(r.luar), 0)
         const rk = ringkas(baris, k.data.tetapan, Number(b.data ?? 0) + jumlahLuar)
         const semua = baris.filter((x) => x.dikira).map((x) => kiraSatu(x, k.data.tetapan, rk).indeks)

@@ -4,6 +4,16 @@ import type { Sekolah, SeksyenBuku } from '../lib/types'
 import { binaCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
 import { hex, paletIkut, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
 import { senaraiGuruBuku, type KumpulanGuruBuku } from '../lib/buku'
+import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
+import type { DataSekolah } from '../lib/types'
+
+/** Data takwim untuk buku (null jika dimatikan dalam reka bentuk atau takwim kosong). */
+export function takwimBuku(d: DataSekolah, reka: RekaBuku): BulanTakwim[] | null {
+  const tahun = d.sekolah.tahun_semasa
+  if (reka.takwim === false || !adaTakwim(d.kalendar ?? [], d.takwim ?? [], tahun)) return null
+  const bidang = [...d.bidang].sort((a, b) => a.susunan - b.susunan)
+  return binaBulanTakwim(tahun, binaHari(tahun, d.kalendar, kumpulanNegeri(d.sekolah.negeri)), d.takwim.filter((a) => a.tahun === tahun), bidang)
+}
 
 const X: CSSProperties = { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }
 /** Satu halaman A4 (skrin: nisbah A4; cetak: tinggi tetap & pecah halaman) */
@@ -24,7 +34,7 @@ export function asingSeksyen(seksyen: SeksyenBuku[], data: { id: string }[]) {
 export interface BahagianBuku { huruf: string; tajuk: string; warna: string; item: { kod: string; teks: string }[] }
 
 /** Susun bahagian buku: A = Pengenalan & Maklumat Sekolah (seksyen + carta + senarai guru), kemudian setiap bidang. */
-export function binaBahagian(seksyen: SeksyenBuku[], data: BidangEksport[], p: Palet, denganSenarai = true): BahagianBuku[] {
+export function binaBahagian(seksyen: SeksyenBuku[], data: BidangEksport[], p: Palet, denganSenarai = true, takwim: { tahun: number } | null = null): BahagianBuku[] {
   const out: BahagianBuku[] = []
   const huruf = (i: number) => String.fromCharCode(65 + i)
   const { a: sA, ikut } = asingSeksyen(seksyen, data)
@@ -35,6 +45,10 @@ export function binaBahagian(seksyen: SeksyenBuku[], data: BidangEksport[], p: P
     const teks = [...(ikut.get(b.id) ?? []).map((x) => x.tajuk), ...b.jk.map((j) => j.nama)]
     out.push({ huruf: h, tajuk: b.nama, warna: warnaBahagian(p, i), item: teks.map((t, n) => ({ kod: `${h}${n + 1}`, teks: t })) })
   })
+  if (takwim) {
+    const i = out.length, h = huruf(i)
+    out.push({ huruf: h, tajuk: `Takwim Tahunan ${takwim.tahun}`, warna: warnaBahagian(p, i), item: BULAN.map((t, n) => ({ kod: `${h}${n + 1}`, teks: t })) })
+  }
   return out
 }
 
@@ -47,7 +61,7 @@ const LEBAR_ISI = LEBAR - PX * 2
 export const KAPASITI_PEMISAH: Record<RekaBuku['pemisah'], number> = { jalur: 26, geometri: 30, penuh: 20, minimal: 34 }
 const KAPASITI_SAMBUNGAN = 56
 
-interface Blok { key: string; el: ReactNode; kod?: string; ulang?: string }
+interface Blok { key: string; el: ReactNode; kod?: string; ulang?: string; /** mula di halaman baharu */ baru?: boolean }
 
 /** Pecahkan teks seksyen kepada perenggan (setiap satu blok boleh berpindah ke halaman seterusnya). */
 function perenggan(isi: string, w: string): ReactNode[] {
@@ -108,6 +122,46 @@ function binaBlokA(b: BahagianBuku, seksyen: SeksyenBuku[], carta: ReturnType<ty
   return out
 }
 
+/** Takwim: setiap bulan bermula di halaman baharu; kepala jadual diulang jika bulan melimpah. */
+function binaBlokTakwim(b: BahagianBuku, bulan: BulanTakwim[], bidang: { id: string; nama: string }[], warnaBidang: (id: string) => string): Blok[] {
+  const out: Blok[] = []
+  const lajur = <colgroup><col style={{ width: 30 }} /><col style={{ width: 50 }} /><col style={{ width: 30 }} />{bidang.map((x) => <col key={x.id} />)}</colgroup>
+  bulan.forEach((m, mi) => {
+    const kod = b.item[mi].kod, kepala = `tk-${mi}`
+    const sek = m.baris.filter((r) => r.info.status === 'sekolah').length
+    out.push({ key: kepala, kod, baru: mi > 0, el: (
+      <div>
+        <TajukSub kod={kod} tajuk={m.nama} w={b.warna} kanan={<span className="text-[10px] font-semibold text-slate-500">{sek} hari persekolahan</span>} />
+        <table className="w-full table-fixed border-collapse text-[9px]">{lajur}<thead><tr className="text-white" style={X}>
+          {['Tarikh', 'Hari', 'Mgu'].map((t) => <th key={t} className="px-1 py-1 text-center" style={{ background: hex(b.warna), ...X }}>{t}</th>)}
+          {bidang.map((x) => <th key={x.id} className="px-1 py-1 text-center uppercase" style={{ background: hex(warnaBidang(x.id)), ...X }}>{x.nama}</th>)}
+        </tr></thead></table>
+      </div>) })
+    m.baris.forEach((r) => {
+      const h = r.info
+      const w = h.status === 'cuti' ? WARNA_JENIS[h.jenisCuti ?? 'cuti_sekolah'] : null
+      const latar = w ? `#${w.hex}` : h.status === 'sekolah' ? '#FFFFFF' : '#F1F5F9'
+      const kosong = r.sel.every((x) => !x.length)
+      const pudar = h.status === 'hujung' || h.status === 'luar'
+      out.push({ key: `tk-${mi}-${h.tarikh}`, ulang: kepala, el: (
+        <table className="w-full table-fixed border-collapse text-[9px]">{lajur}<tbody><tr style={{ background: latar, ...X }} className={h.awalMinggu ? 'border-t-2 border-slate-300' : 'border-t border-slate-200'}>
+          <td className={`px-1 py-[2px] text-center font-bold align-top ${pudar ? 'text-slate-400' : ''}`}>{Number(h.tarikh.slice(8))}</td>
+          <td className={`px-1 py-[2px] align-top ${pudar ? 'text-slate-400' : ''}`}>{HARI[h.hari]}</td>
+          <td className="px-1 py-[2px] text-center align-top font-black text-slate-600">{h.awalMinggu ? `M${h.minggu}` : ''}</td>
+          {kosong && h.label.length
+            ? <td colSpan={bidang.length} className="px-1 py-[2px] text-center font-bold align-top" style={{ color: '#475569' }}>{h.label.join(' · ')}</td>
+            : r.sel.map((akt, i) => (
+              <td key={i} className="px-1 py-[2px] align-top border-l border-slate-200">
+                {i === 0 && h.label.length > 0 && <div className="font-bold text-slate-600">{h.label.join(' · ')}</div>}
+                {akt.map((t, j) => <div key={j} className="leading-snug">• {t}</div>)}
+              </td>
+            ))}
+        </tr></tbody></table>) })
+    })
+  })
+  return out
+}
+
 /** Agih blok ke halaman ikut tinggi diukur. Blok "ulang" mengulang kepala jadual pada halaman baharu. */
 function agihHalaman(blok: Blok[], tinggi: Record<string, number>): Blok[][] {
   const kepala = new Map(blok.map((b) => [b.key, b]))
@@ -115,7 +169,7 @@ function agihHalaman(blok: Blok[], tinggi: Record<string, number>): Blok[][] {
   let h = 0
   for (const b of blok) {
     const t = tinggi[b.key] ?? 80
-    if (h + t > ISI_H && out[out.length - 1].length) {
+    if ((h + t > ISI_H || b.baru) && out[out.length - 1].length) {
       out.push([]); h = 0
       const k = b.ulang ? kepala.get(b.ulang) : null
       if (k) { out[out.length - 1].push({ ...k, key: `${k.key}#${out.length}`, kod: undefined }); h += tinggi[k.key] ?? 60 }
@@ -171,17 +225,21 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
   const seksyen = useMemo(() => [...k.data.buku].sort((a, b) => a.susunan - b.susunan), [k])
   const denganSenarai = reka.senaraiGuru !== false
   const telefon = reka.telefon !== false
-  const bhg = useMemo(() => binaBahagian(seksyen, data, p, denganSenarai), [seksyen, data, p, denganSenarai])
+  const takwim = useMemo(() => takwimBuku(k.data, reka), [k, reka])
+  const bhg = useMemo(() => binaBahagian(seksyen, data, p, denganSenarai, takwim ? { tahun: s.tahun_semasa } : null), [seksyen, data, p, denganSenarai, takwim, s.tahun_semasa])
   const blokBhg = useMemo(() => {
     const carta = binaCarta(k, data)
     const guru = denganSenarai ? senaraiGuruBuku(k.data) : []
     const { a: sA, ikut } = asingSeksyen(seksyen, data)
+    const bidangT = [...k.data.bidang].sort((a, b) => a.susunan - b.susunan)
+    const warnaBidang = (id: string) => { const i = data.findIndex((x) => x.id === id); return i >= 0 ? warnaBahagian(p, i + 1) : p.utama }
     return bhg.map((b, bi) => {
       if (bi === 0) return binaBlokA(b, sA, carta, guru, p, telefon)
+      if (takwim && bi === bhg.length - 1) return binaBlokTakwim(b, takwim, bidangT, warnaBidang)
       const bd = data[bi - 1], sB = bd ? ikut.get(bd.id) ?? [] : [], n = sB.length
       return [...blokSeksyen(b, sB), ...(bd?.jk ?? []).map((j, ji): Blok => ({ key: `${b.huruf}-${j.no}`, kod: b.item[n + ji].kod, el: <IsiJK j={j} kod={b.item[n + ji].kod} w={b.warna} gaya={reka.isi} p={p} /> }))]
     })
-  }, [k, data, bhg, seksyen, p, denganSenarai, telefon, reka.isi])
+  }, [k, data, bhg, seksyen, p, denganSenarai, telefon, reka.isi, takwim])
   const semuaBlok = useMemo(() => blokBhg.flat(), [blokBhg])
   const { tinggi, ukuran } = useTinggi(semuaBlok)
 

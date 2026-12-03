@@ -127,9 +127,10 @@ export function binaKonteks(d: DataSekolah): Konteks {
   const tahun = d.sekolah.tahun_semasa
   const luarGuru = new Map<string, { relief: number; mata: number }>()
   for (const t of d.tugasLuar ?? []) {
-    if (t.tahun !== tahun) continue
+    // Relief tidak lagi dikira dalam beban (rekod lama diabaikan)
+    if (t.tahun !== tahun || t.jenis === 'relief') continue
     const x = luarGuru.get(t.guru_id) ?? { relief: 0, mata: 0 }
-    if (t.jenis === 'relief') x.relief += t.nilai; else x.mata += t.nilai
+    x.mata += t.nilai
     luarGuru.set(t.guru_id, x)
   }
   const jumlahLuar = [...luarGuru.entries()]

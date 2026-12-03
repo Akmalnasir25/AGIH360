@@ -1,3 +1,4 @@
+import { kalendarLalai } from './takwim'
 import { seksyenLalai } from './buku'
 import templat from './templat.json'
 import type { DataSekolah, Guru, JenisSekolah, Lantikan, StatusAgihan, TugasLuar } from './types'
@@ -129,7 +130,6 @@ export function binaDemo(jenis: JenisSekolah = 'SK'): DataSekolah {
   }
 
   const tugasLuar: TugasLuar[] = [
-    { id: uid(), guru_id: guru[7].id, tahun, jenis: 'relief', keterangan: 'Purata relief seminggu', nilai: 3 },
     { id: uid(), guru_id: guru[12].id, tahun, jenis: 'jurulatih', keterangan: 'Jurulatih bola sepak MSSD', nilai: 6 },
     { id: uid(), guru_id: guru[20].id, tahun, jenis: 'pemeriksa', keterangan: 'Pemeriksa kertas UASA', nilai: 4 },
     { id: uid(), guru_id: guru[25].id, tahun, jenis: 'luar', keterangan: 'Jurulatih Utama Daerah (JU) PBD', nilai: 5 },
@@ -156,6 +156,31 @@ export function binaDemo(jenis: JenisSekolah = 'SK'): DataSekolah {
       { id: uid(), guru_id: guru[5].id, tahun, mesej: 'Saya juga jurulatih olahraga peringkat daerah setiap Sabtu. Mohon ambil kira dalam beban saya.', status: 'baru', balasan: null, dicipta: new Date(Date.now() - 7200e3).toISOString() },
     ],
     buku: [],
+    ...takwimDemo(tahun, bidang),
+  }
+}
+
+/** Takwim contoh: kalendar KPM lalai (Perak) + beberapa aktiviti setiap bidang. */
+function takwimDemo(tahun: number, bidang: { id: string; nama: string }[]): Pick<DataSekolah, 'takwim' | 'kalendar'> {
+  const kal = kalendarLalai(tahun, 'Perak')
+  if (!kal) return { takwim: [], kalendar: [] }
+  const cari = (re: RegExp) => bidang.find((b) => re.test(b.nama))?.id ?? null
+  const [pt, ku, hem, ko] = [cari(/pentadbiran/i), cari(/kurikulum/i), cari(/hal ehwal|hem/i), cari(/koku/i)]
+  const a = (tarikh: string, bidang_id: string | null, aktiviti: string, tarikh_tamat: string | null = null) => ({ id: uid(), tahun, tarikh, tarikh_tamat, bidang_id, aktiviti, susunan: 0 })
+  const y = (md: string) => `${tahun}-${md}`
+  return {
+    kalendar: kal.entri.map((x) => ({ ...x, id: uid(), tahun })),
+    takwim: [
+      a(y('01-04'), pt, 'Hari Pertama Persekolahan'), a(y('01-04'), hem, 'Minggu Orientasi Murid Tahun 1', y('01-08')),
+      a(y('01-06'), pt, 'Mesyuarat Guru Bil. 1/' + tahun), a(y('01-07'), ku, 'Mesyuarat Kurikulum Bil. 1'),
+      a(y('01-13'), ko, 'Pendaftaran Kelab & Persatuan'), a(y('01-15'), hem, 'Mesyuarat Agung PIBG'),
+      a(y('01-20'), ku, 'Mesyuarat Panitia Bil. 1'), a(y('01-27'), ko, 'Mesyuarat Agung Kelab & Unit Beruniform'),
+      a(y('02-03'), hem, 'Program Sambutan Tahun Baharu Cina'), a(y('02-17'), ku, 'Bengkel PBD Guru Baharu'),
+      a(y('02-25'), ko, 'Kejohanan Merentas Desa'), a(y('03-03'), pt, 'Mesyuarat JK Pengurusan Sekolah'),
+      a(y('04-14'), ko, 'Kejohanan Olahraga Tahunan', y('04-15')), a(y('05-10'), ku, 'Pentaksiran Pertengahan Tahun', y('05-14')),
+      a(y('05-16'), hem, 'Sambutan Hari Guru'), a(y('08-24'), hem, 'Sambutan Hari Kebangsaan'),
+      a(y('10-18'), ku, 'Pentaksiran Akhir Tahun', y('10-22')), a(y('11-24'), pt, 'Hari Anugerah Kecemerlangan'),
+    ],
   }
 }
 
@@ -190,6 +215,7 @@ export class StorDemo implements Stor {
     const peta: Record<NamaJadual, keyof DataSekolah> = {
       guru: 'guru', jawatankuasa: 'jawatankuasa', slot: 'slot', tahap: 'tahap', peranan_jk: 'peranan', tempoh: 'tempoh',
       gred: 'gred', bidang: 'bidang', tugas_luar: 'tugasLuar', maklum_balas: 'maklumBalas', buku_seksyen: 'buku',
+      takwim: 'takwim', takwim_kalendar: 'kalendar',
     }
     return this.d[peta[j]] as unknown as { id: string }[]
   }

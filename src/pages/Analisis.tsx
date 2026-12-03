@@ -97,7 +97,7 @@ export default function Analisis() {
                       ? <span className="cip bg-amber-100 text-amber-800" title={`Belum diisi — indeks guna median ${k.ringkasan.medianMasa}`}>belum diisi</span>
                       : <span className="font-mono">{r.g.masa_seminggu}</span>}
                     {!r.h.masaAndaian && Math.abs(r.h.masaLaras - r.g.masa_seminggu) > 0.01 && (
-                      <div className="text-[10px] text-navy-400" title="Masa dikira = masa × faktor kelas peperiksaan + relief">dikira {f1(r.h.masaLaras)}{r.g.kelas_peperiksaan ? ` (×${t.faktor_peperiksaan} pep.)` : ''}</div>
+                      <div className="text-[10px] text-navy-400" title="Masa dikira = masa × faktor kelas peperiksaan">dikira {f1(r.h.masaLaras)}{r.g.kelas_peperiksaan ? ` (×${t.faktor_peperiksaan} pep.)` : ''}</div>
                     )}
                   </td>
                   <td className="px-3 py-2.5 text-center font-mono whitespace-nowrap"><b>{f1(r.h.skor)}</b><span className="text-navy-400"> / {f1(r.h.sasaran)}</span></td>
@@ -176,14 +176,14 @@ export function ProfilGuru({ guruId, tutup }: { guruId: string; tutup: () => voi
           })}
         </div>
       )}
-      {(k.luarGuru.get(guruId)?.relief || k.luarGuru.get(guruId)?.mata) ? (
+      {k.luarGuru.get(guruId)?.mata ? (
         <>
-          <h4 className="font-bold mt-6 mb-2">Tugas luar & relief</h4>
+          <h4 className="font-bold mt-6 mb-2">Tugas luar</h4>
           <div className="space-y-1.5">
-            {d.tugasLuar.filter((x) => x.guru_id === guruId && x.tahun === d.sekolah.tahun_semasa).map((x) => (
+            {d.tugasLuar.filter((x) => x.guru_id === guruId && x.tahun === d.sekolah.tahun_semasa && x.jenis !== 'relief').map((x) => (
               <div key={x.id} className="flex items-center gap-3 rounded-xl border border-violet-100 bg-violet-50/40 px-3 py-2 text-sm">
-                <span className="cip bg-violet-100 text-violet-700">{JENIS_LUAR[x.jenis].label}</span><span className="flex-1">{x.keterangan}</span>
-                <span className="font-mono font-bold">{x.nilai} <span className="text-[10px] font-normal text-navy-400">{JENIS_LUAR[x.jenis].unit}</span></span>
+                <span className="cip bg-violet-100 text-violet-700">{JENIS_LUAR[x.jenis]?.label}</span><span className="flex-1">{x.keterangan}</span>
+                <span className="font-mono font-bold">{x.nilai} <span className="text-[10px] font-normal text-navy-400">{JENIS_LUAR[x.jenis]?.unit}</span></span>
               </div>
             ))}
           </div>

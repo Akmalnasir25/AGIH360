@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
-  AlertTriangle, BarChart3, BookOpen, KeyRound, ShieldCheck, ClipboardCheck, Dumbbell, FileDown, FileText, FlaskConical, LayoutDashboard, LogOut, Menu,
-  LayoutList, Network, Settings, Sparkles, UserRound, Users, X,
+  AlertTriangle, BarChart3, BookOpen, CalendarDays, KeyRound, ShieldCheck, ClipboardCheck, Dumbbell, FileDown, FileText, FlaskConical, LayoutDashboard, LogOut, Menu,
+  LayoutList, Network, Table2, Settings, Sparkles, UserRound, Users, X,
 } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
 import { Logo, Modal } from './ui'
@@ -16,12 +16,14 @@ const MENU: { ke: string; label: string; ikon: typeof Users; perlu: Tindakan | n
   { ke: '/app', label: 'Dashboard', ikon: LayoutDashboard, perlu: 'lihat_pengurusan' },
   { ke: '/app/jawatankuasa', label: 'Agih Tugas', ikon: Network, perlu: 'lihat_pengurusan' },
   { ke: '/app/paparan-jk', label: 'Paparan JK', ikon: LayoutList, perlu: 'lihat_pengurusan' },
+  { ke: '/app/kabinet', label: 'Kabinet', ikon: Table2, perlu: 'lihat_pengurusan' },
   { ke: '/app/amaran', label: 'Amaran', ikon: AlertTriangle, perlu: 'lihat_pengurusan', lencana: 'amaran' },
   { ke: '/app/analisis', label: 'Analisis Beban', ikon: BarChart3, perlu: 'lihat_pengurusan' },
   { ke: '/app/guru', label: 'Guru', ikon: Users, perlu: 'urus_guru' },
-  { ke: '/app/tugas-luar', label: 'Tugas Luar & Relief', ikon: Dumbbell, perlu: 'tugas_luar' },
+  { ke: '/app/tugas-luar', label: 'Tugas Luar', ikon: Dumbbell, perlu: 'tugas_luar' },
   { ke: '/app/kelulusan', label: 'Kelulusan & Log', ikon: ClipboardCheck, perlu: 'log' },
   { ke: '/app/eksport', label: 'Jana Dokumen', ikon: FileDown, perlu: 'eksport' },
+  { ke: '/app/takwim', label: 'Takwim', ikon: CalendarDays, perlu: null },
   { ke: '/app/buku', label: 'Buku Pengurusan', ikon: BookOpen, perlu: 'buku' },
   { ke: '/app/surat', label: 'Surat Lantikan', ikon: FileText, perlu: 'surat' },
   { ke: '/app/tetapan', label: 'Tetapan', ikon: Settings, perlu: 'urus_tetapan' },

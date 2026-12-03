@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Check, FileText, LayoutTemplate, Loader2, Palette, Printer, Save, ScrollText } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
-import { BukuPratonton, Kulit, Pemisah, binaBahagian } from '../components/BukuPratonton'
+import { BukuPratonton, Kulit, Pemisah, binaBahagian, takwimBuku } from '../components/BukuPratonton'
 import { KandunganPengenalan } from './Pengenalan'
 import { senaraiGuruBuku } from '../lib/buku'
 import { binaCarta, keWordBuku, kumpul } from '../lib/eksport'
@@ -32,7 +32,10 @@ export default function BukuPengurusan() {
   }
   const word = async () => {
     setSibuk('word')
-    try { await keWordBuku(d.sekolah, data, binaCarta(k, data), seksyen, r, r.senaraiGuru !== false ? senaraiGuruBuku(d) : []) } finally { setSibuk(null) }
+    try {
+      const bidangT = [...d.bidang].sort((a, b) => a.susunan - b.susunan)
+      await keWordBuku(d.sekolah, data, binaCarta(k, data), seksyen, r, r.senaraiGuru !== false ? senaraiGuruBuku(d) : [], takwimBuku(d, r), bidangT)
+    } finally { setSibuk(null) }
   }
 
   const TABS: [Tab, string, typeof Palette][] = [['kandungan', 'Kandungan', ScrollText], ['reka', 'Reka Bentuk', Palette], ['pratonton', 'Pratonton & Muat Turun', Printer]]
@@ -72,7 +75,7 @@ function PilihReka({ r, set }: { r: RekaBuku; set: (r: RekaBuku) => void }) {
   const s = k.data.sekolah
   const p = paletIkut(r.palet)
   const seksyen = [...k.data.buku].sort((a, b) => a.susunan - b.susunan)
-  const bhg = binaBahagian(seksyen, kumpul(k, {}, { tunjukKosong: false, gabungPeranan: true }), p, r.senaraiGuru !== false)
+  const bhg = binaBahagian(seksyen, kumpul(k, {}, { tunjukKosong: false, gabungPeranan: true }), p, r.senaraiGuru !== false, takwimBuku(k.data, r) ? { tahun: s.tahun_semasa } : null)
   const contohBhg = bhg[1] ?? bhg[0]
   return (
     <div className="space-y-6">
@@ -122,6 +125,10 @@ function PilihReka({ r, set }: { r: RekaBuku; set: (r: RekaBuku) => void }) {
           <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={r.senaraiGuru !== false} onChange={(e) => set({ ...r, senaraiGuru: e.target.checked })} /> Sertakan dalam Bahagian A</label>
           <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand-500 h-4 w-4" disabled={r.senaraiGuru === false} checked={r.telefon !== false} onChange={(e) => set({ ...r, telefon: e.target.checked })} /> Papar no. telefon</label>
         </div>
+      </Kumpulan>
+
+      <Kumpulan tajuk="Takwim Tahunan" ikon={<ScrollText size={16} />} sub="Diambil terus daripada halaman Takwim: satu jadual setiap bulan (tarikh, hari, minggu persekolahan & aktiviti ikut bidang), sebagai bahagian terakhir buku.">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={r.takwim !== false} onChange={(e) => set({ ...r, takwim: e.target.checked })} /> Sertakan Takwim {s.tahun_semasa} dalam buku</label>
       </Kumpulan>
 
       <Kumpulan tajuk="Teks kulit" ikon={<ScrollText size={16} />}>

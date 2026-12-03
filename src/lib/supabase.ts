@@ -45,7 +45,7 @@ export class StorSupabase implements Stor {
     const sekolah = semak(await c.from('sekolah').select('*').eq('id', id).single()) as DataSekolah['sekolah']
     const tahun = sekolah.tahun_semasa
     this.tahunCache = tahun
-    const [tetapan, tahap, peranan, tempoh, gred, bidang, guru, jawatankuasa, slot, lantikan, tugasLuar, kelulusan, log, maklumBalas, buku] = await Promise.all([
+    const [tetapan, tahap, peranan, tempoh, gred, bidang, guru, jawatankuasa, slot, lantikan, tugasLuar, kelulusan, log, maklumBalas, buku, takwim, kalendar] = await Promise.all([
       c.from('tetapan').select('*').eq('school_id', id).single(),
       c.from('tahap').select('id,nama,faktor,susunan').eq('school_id', id).order('susunan'),
       c.from('peranan_jk').select('id,nama,berat,susunan').eq('school_id', id).order('susunan'),
@@ -61,6 +61,8 @@ export class StorSupabase implements Stor {
       c.from('log_audit').select('id,masa,pengguna,tindakan,butiran').eq('school_id', id).order('masa', { ascending: false }).limit(200),
       c.from('maklum_balas').select('id,guru_id,tahun,mesej,status,balasan,dicipta').eq('school_id', id).order('dicipta', { ascending: false }),
       c.from('buku_seksyen').select('id,tajuk,isi,imej,susunan,bidang_id').eq('school_id', id).order('susunan'),
+      semuaBaris(() => c.from('takwim').select('id,tahun,tarikh,tarikh_tamat,bidang_id,aktiviti,susunan').eq('school_id', id).eq('tahun', tahun).order('tarikh').order('id')),
+      c.from('takwim_kalendar').select('id,tahun,tarikh_mula,tarikh_tamat,nama,jenis').eq('school_id', id).eq('tahun', tahun).order('tarikh_mula'),
     ])
     const num = <T extends Record<string, unknown>>(rows: T[] | null, keys: string[]) =>
       (rows ?? []).map((r) => { const o: Record<string, unknown> = { ...r }; keys.forEach((k) => (o[k] = Number(o[k]))); return o as T })
@@ -82,6 +84,9 @@ export class StorSupabase implements Stor {
       log: semak(log) ?? [],
       maklumBalas: semak(maklumBalas) ?? [],
       buku: buku.error ? [] : (buku.data ?? []),
+      // Toleran: jadual takwim mungkin belum wujud (migrasi 013)
+      takwim: takwim.error ? [] : (takwim.data ?? []),
+      kalendar: kalendar.error ? [] : (kalendar.data ?? []),
     } as DataSekolah
   }
 

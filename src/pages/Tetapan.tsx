@@ -166,7 +166,7 @@ function Pengguna() {
               <div className="text-[11px] text-navy-500">{a.emel}{a.dijemput && <span className="cip bg-amber-100 text-amber-800 ml-2">dijemput · belum log masuk</span>}</div>
             </div>
             <select className="input py-1 text-xs w-40" value={a.peranan} onChange={(e) => void tetap(a.emel, e.target.value, a.bidang_id)}>{PERANAN.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-            <select className="input py-1 text-xs w-40" value={a.bidang_id ?? ''} disabled={a.peranan !== 'pk'} title={a.peranan !== 'pk' ? 'Bidang hanya untuk PK' : ''} onChange={(e) => void tetap(a.emel, a.peranan, e.target.value || null)}>
+            <select className="input py-1 text-xs w-40" value={a.bidang_id ?? ''} disabled={a.peranan !== 'pk' && a.peranan !== 'su'} title={a.peranan !== 'pk' && a.peranan !== 'su' ? 'Bidang hanya untuk PK / Setiausaha' : 'PK: urus JK bidang ini. Setiausaha: isi lajur takwim bidang ini.'} onChange={(e) => void tetap(a.emel, a.peranan, e.target.value || null)}>
               <option value="">Semua bidang</option>{k.data.bidang.map((b) => <option key={b.id} value={b.id}>{b.nama}</option>)}
             </select>
             <button onClick={() => keluar(a.emel)} title="Keluarkan" className="p-1.5 rounded-lg text-navy-300 hover:text-rose-600 hover:bg-rose-50"><Trash2 size={15} /></button>

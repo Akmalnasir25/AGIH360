@@ -50,8 +50,10 @@ export interface RekaBuku {
   senaraiGuru?: boolean
   /** Papar no. telefon dalam senarai guru */
   telefon?: boolean
+  /** Sertakan Takwim Tahunan sebagai bahagian terakhir */
+  takwim?: boolean
 }
-export const REKA_LALAI: RekaBuku = { palet: 'gemilang', kulit: 'jalur', pemisah: 'jalur', isi: 'kad', moto: '', slogan: '', senaraiGuru: true, telefon: true }
+export const REKA_LALAI: RekaBuku = { palet: 'gemilang', kulit: 'jalur', pemisah: 'jalur', isi: 'kad', moto: '', slogan: '', senaraiGuru: true, telefon: true, takwim: true }
 
 export function bacaReka(x: unknown): RekaBuku {
   const r = { ...REKA_LALAI, ...(x && typeof x === 'object' ? x as Partial<RekaBuku> : {}) }

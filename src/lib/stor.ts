@@ -2,7 +2,7 @@ import type { DataSekolah, StatusAgihan } from './types'
 import type { RekaBuku } from './tema'
 
 export type Baris = { id?: string; [k: string]: unknown }
-export type NamaJadual = 'guru' | 'jawatankuasa' | 'slot' | 'tahap' | 'peranan_jk' | 'tempoh' | 'gred' | 'bidang' | 'tugas_luar' | 'maklum_balas' | 'buku_seksyen'
+export type NamaJadual = 'guru' | 'jawatankuasa' | 'slot' | 'tahap' | 'peranan_jk' | 'tempoh' | 'gred' | 'bidang' | 'tugas_luar' | 'maklum_balas' | 'buku_seksyen' | 'takwim' | 'takwim_kalendar'
 
 /** Antara muka data — dilaksanakan oleh StorDemo (dalam memori / simulasi) dan StorSupabase. */
 export interface Stor {

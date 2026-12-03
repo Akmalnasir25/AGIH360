@@ -12,13 +12,14 @@ import { tahunBerturut, kepakaranSepadan } from './sejarah'
 import { boleh } from './kuasa'
 import { binaCarta, keWordBuku, kumpul } from './eksport'
 
-describe('tugas luar & relief', () => {
-  it('relief menambah masa, tugas luar menambah skor', () => {
+describe('tugas luar (relief dibuang)', () => {
+  it('relief TIDAK dikira lagi (rekod lama diabaikan), tugas luar menambah skor', () => {
     const d = binaDemo('SK')
+    const g = d.guru.find((x) => x.masa_seminggu > 0 && !x.kelas_peperiksaan)!
+    const denganRelief = binaKonteks({ ...d, tugasLuar: [...d.tugasLuar, { id: 'r1', guru_id: g.id, tahun: d.sekolah.tahun_semasa, jenis: 'relief', keterangan: 'lama', nilai: 3 }] })
+    expect(denganRelief.hasil.get(g.id)!.masaLaras).toBe(g.masa_seminggu)
+    expect(denganRelief.hasil.get(g.id)!.indeks).toBeCloseTo(binaKonteks(d).hasil.get(g.id)!.indeks, 10)
     const k = binaKonteks(d)
-    const relief = d.tugasLuar.find((t) => t.jenis === 'relief')!
-    const g = d.guru.find((x) => x.id === relief.guru_id)!
-    expect(k.hasil.get(g.id)!.masaLaras).toBe(g.masa_seminggu + relief.nilai)
     const luar = d.tugasLuar.find((t) => t.jenis === 'jurulatih')!
     const tanpa = binaKonteks({ ...d, tugasLuar: [] })
     expect(k.hasil.get(luar.guru_id)!.skor - tanpa.hasil.get(luar.guru_id)!.skor).toBeCloseTo(luar.nilai, 5)
@@ -40,7 +41,7 @@ describe('tugas luar & relief', () => {
         luar: tl.filter((t) => t.jenis !== 'relief').reduce((a, t) => a + t.nilai, 0),
       }
     })
-    const baris: BarisIndeks[] = rows.map((r) => ({ id: r.id, masa: r.masa, relief: r.relief, kelas_peperiksaan: r.kelas_peperiksaan, dikira: r.dikira, faktor_gred: r.faktor_gred, skor: r.skor + r.luar }))
+    const baris: BarisIndeks[] = rows.map((r) => ({ id: r.id, masa: r.masa, relief: 0, kelas_peperiksaan: r.kelas_peperiksaan, dikira: r.dikira, faktor_gred: r.faktor_gred, skor: r.skor + r.luar }))
     const rk = ringkas(baris, d.tetapan, slotSkor + rows.reduce((a, r) => a + r.luar, 0))
     for (const b of baris) expect(kiraSatu(b, d.tetapan, rk).indeks).toBeCloseTo(k.hasil.get(b.id)!.indeks, 9)
   })

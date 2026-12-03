@@ -11,6 +11,8 @@ import Guru from './pages/Guru'
 import Surat from './pages/Surat'
 import BukuPengurusan from './pages/BukuPengurusan'
 import PaparanJK from './pages/PaparanJK'
+import Kabinet from './pages/Kabinet'
+import Takwim from './pages/Takwim'
 import Eksport from './pages/Eksport'
 import Tetapan from './pages/Tetapan'
 import TugasSaya from './pages/TugasSaya'
@@ -66,6 +68,8 @@ export default function App() {
             <Route index element={<Hanya t="lihat_pengurusan"><PapanPemuka /></Hanya>} />
             <Route path="jawatankuasa" element={<Hanya t="lihat_pengurusan"><Jawatankuasa /></Hanya>} />
             <Route path="paparan-jk" element={<Hanya t="lihat_pengurusan"><PaparanJK /></Hanya>} />
+            <Route path="kabinet" element={<Hanya t="lihat_pengurusan"><Kabinet /></Hanya>} />
+            <Route path="takwim" element={<Takwim />} />
             <Route path="amaran" element={<Hanya t="lihat_pengurusan"><Amaran /></Hanya>} />
             <Route path="analisis" element={<Hanya t="lihat_pengurusan"><Analisis /></Hanya>} />
             <Route path="guru" element={<Hanya t="urus_guru"><Guru /></Hanya>} />
