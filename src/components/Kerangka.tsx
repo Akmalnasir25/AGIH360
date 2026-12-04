@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  AlertTriangle, BarChart3, BookOpen, CalendarDays, KeyRound, ShieldCheck, ClipboardCheck, Dumbbell, FileDown, FileText, FlaskConical, LayoutDashboard, LogOut, Menu,
+  AlertTriangle, BarChart3, BookOpen, CalendarDays, ChevronDown, KeyRound, ShieldCheck, ClipboardCheck, Dumbbell, FileDown, FileText, FlaskConical, LayoutDashboard, LogOut, Menu,
   LayoutList, Network, PanelLeftClose, PanelLeftOpen, Table2, Settings, Sparkles, UserRound, Users, X,
 } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
@@ -12,22 +12,33 @@ import { boleh, LABEL_PERANAN, type Tindakan } from '../lib/kuasa'
 import { kiraAmaran } from '../lib/amaran'
 import { binaKonteks } from '../lib/indeks'
 
-const MENU: { ke: string; label: string; ikon: typeof Users; perlu: Tindakan | null; lencana?: 'amaran' }[] = [
-  { ke: '/app', label: 'Dashboard', ikon: LayoutDashboard, perlu: 'lihat_pengurusan' },
-  { ke: '/app/jawatankuasa', label: 'Agih Tugas', ikon: Network, perlu: 'lihat_pengurusan' },
-  { ke: '/app/paparan-jk', label: 'Paparan JK', ikon: LayoutList, perlu: 'lihat_pengurusan' },
-  { ke: '/app/kabinet', label: 'Kabinet', ikon: Table2, perlu: 'lihat_pengurusan' },
-  { ke: '/app/guru', label: 'Guru', ikon: Users, perlu: 'urus_guru' },
-  { ke: '/app/amaran', label: 'Amaran', ikon: AlertTriangle, perlu: 'lihat_pengurusan', lencana: 'amaran' },
-  { ke: '/app/analisis', label: 'Analisis Beban', ikon: BarChart3, perlu: 'lihat_pengurusan' },
-  { ke: '/app/takwim', label: 'Takwim', ikon: CalendarDays, perlu: null },
-  { ke: '/app/buku', label: 'Buku Pengurusan', ikon: BookOpen, perlu: 'buku' },
-  { ke: '/app/surat', label: 'Surat Lantikan', ikon: FileText, perlu: 'surat' },
-  { ke: '/app/eksport', label: 'Jana Dokumen', ikon: FileDown, perlu: 'eksport' },
-  { ke: '/app/tugas-luar', label: 'Tugas Luar', ikon: Dumbbell, perlu: 'tugas_luar' },
-  { ke: '/app/tugas-saya', label: 'Tugas Saya', ikon: UserRound, perlu: null },
-  { ke: '/app/kelulusan', label: 'Kelulusan & Log', ikon: ClipboardCheck, perlu: 'log' },
-  { ke: '/app/tetapan', label: 'Tetapan', ikon: Settings, perlu: 'urus_tetapan' },
+type ItemMenu = { ke: string; label: string; ikon: typeof Users; perlu: Tindakan | null; lencana?: 'amaran' }
+const KUMPULAN: { id: string; tajuk: string | null; item: ItemMenu[] }[] = [
+  { id: 'utama', tajuk: null, item: [
+    { ke: '/app', label: 'Dashboard', ikon: LayoutDashboard, perlu: 'lihat_pengurusan' },
+    { ke: '/app/analisis', label: 'Analisis Beban', ikon: BarChart3, perlu: 'lihat_pengurusan' },
+  ] },
+  { id: 'agihan', tajuk: 'Agihan Tugas', item: [
+    { ke: '/app/jawatankuasa', label: 'Agih Tugas', ikon: Network, perlu: 'lihat_pengurusan' },
+    { ke: '/app/paparan-jk', label: 'Paparan JK', ikon: LayoutList, perlu: 'lihat_pengurusan' },
+    { ke: '/app/kabinet', label: 'Kabinet', ikon: Table2, perlu: 'lihat_pengurusan' },
+    { ke: '/app/guru', label: 'Guru', ikon: Users, perlu: 'urus_guru' },
+    { ke: '/app/tugas-luar', label: 'Tugas Luar', ikon: Dumbbell, perlu: 'tugas_luar' },
+  ] },
+  { id: 'dokumen', tajuk: 'Perancangan & Dokumen', item: [
+    { ke: '/app/takwim', label: 'Takwim', ikon: CalendarDays, perlu: null },
+    { ke: '/app/buku', label: 'Buku Pengurusan', ikon: BookOpen, perlu: 'buku' },
+    { ke: '/app/surat', label: 'Surat Lantikan', ikon: FileText, perlu: 'surat' },
+    { ke: '/app/eksport', label: 'Jana Dokumen', ikon: FileDown, perlu: 'eksport' },
+  ] },
+  { id: 'saya', tajuk: 'Peribadi', item: [
+    { ke: '/app/tugas-saya', label: 'Tugas Saya', ikon: UserRound, perlu: null },
+  ] },
+  { id: 'sistem', tajuk: 'Pentadbiran Sistem', item: [
+    { ke: '/app/amaran', label: 'Amaran', ikon: AlertTriangle, perlu: 'lihat_pengurusan', lencana: 'amaran' },
+    { ke: '/app/kelulusan', label: 'Kelulusan & Log', ikon: ClipboardCheck, perlu: 'log' },
+    { ke: '/app/tetapan', label: 'Tetapan', ikon: Settings, perlu: 'urus_tetapan' },
+  ] },
 ]
 
 export function Kerangka() {
@@ -36,6 +47,9 @@ export function Kerangka() {
   const [tutupSisi, setTutupSisi] = useState(() => localStorage.getItem('agih360.sidebar') === 'tutup')
   const togolSisi = (t: boolean) => { setTutupSisi(t); localStorage.setItem('agih360.sidebar', t ? 'tutup' : 'buka') }
   const nav = useNavigate()
+  const { pathname } = useLocation()
+  const [kuncup, setKuncup] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('agih360.menu') || '{}') } catch { return {} } })
+  const togolKumpulan = (id: string) => setKuncup((x) => { const y = { ...x, [id]: !x[id] }; localStorage.setItem('agih360.menu', JSON.stringify(y)); return y })
   const demo = stor?.mod === 'demo' || (simulasi && !sesi)
   const bilAmaran = useMemo(() => (k && boleh(peranan, 'lihat_pengurusan') ? kiraAmaran(k).filter((a) => a.tahap === 'tinggi').length : 0), [k, peranan])
   const namaBidang = bidangSaya ? data?.bidang.find((b) => b.id === bidangSaya)?.nama : null
@@ -62,14 +76,29 @@ export function Kerangka() {
           )}
         </div>
       )}
-      <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
-        {MENU.filter((m) => !m.perlu || boleh(peranan, m.perlu)).map((m) => (
-          <NavLink key={m.ke} to={m.ke} end={m.ke === '/app'} onClick={() => setBuka(false)}
-            className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-brand-500 text-white shadow-glow' : 'hover:bg-white/5 hover:text-white'}`}>
-            <m.ikon size={17} /> <span className="flex-1">{m.label}</span>
-            {m.lencana === 'amaran' && bilAmaran > 0 && <span className="rounded-full bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5">{bilAmaran}</span>}
-          </NavLink>
-        ))}
+      <nav className="flex-1 px-3 pb-3 overflow-y-auto">
+        {KUMPULAN.map((g) => {
+          const item = g.item.filter((m) => !m.perlu || boleh(peranan, m.perlu))
+          if (!item.length) return null
+          const aktif = item.some((m) => (m.ke === '/app' ? pathname === '/app' : pathname.startsWith(m.ke)))
+          const tutup = !!g.tajuk && kuncup[g.id] && !aktif
+          return (
+            <div key={g.id} className={g.tajuk ? 'pt-3' : ''}>
+              {g.tajuk && (
+                <button onClick={() => togolKumpulan(g.id)} className="flex w-full items-center justify-between px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-navy-400 hover:text-navy-200">
+                  <span className="flex items-center gap-1.5">{g.tajuk}{tutup && bilAmaran > 0 && item.some((m) => m.lencana === 'amaran') && <span className="rounded-full bg-rose-500 text-white text-[9px] px-1.5 py-px tracking-normal">{bilAmaran}</span>}</span><ChevronDown size={13} className={`transition-transform ${tutup ? '-rotate-90' : ''}`} />
+                </button>
+              )}
+              {!tutup && <div className="space-y-0.5">{item.map((m) => (
+                <NavLink key={m.ke} to={m.ke} end={m.ke === '/app'} onClick={() => setBuka(false)}
+                  className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-brand-500 text-white shadow-glow' : 'hover:bg-white/5 hover:text-white'}`}>
+                  <m.ikon size={17} /> <span className="flex-1">{m.label}</span>
+                  {m.lencana === 'amaran' && bilAmaran > 0 && <span className="rounded-full bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5">{bilAmaran}</span>}
+                </NavLink>
+              ))}</div>}
+            </div>
+          )
+        })}
         {pemilik && !demo && (
           <NavLink to="/pemilik" className="mt-3 flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-emas-300 border border-emas-400/30 hover:bg-emas-400/10">
             <ShieldCheck size={17} /> Panel Pemilik
