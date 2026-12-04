@@ -160,3 +160,11 @@ export function pautanWhatsApp(teks: string, telefon?: string | null) {
   const no = (telefon ?? '').replace(/\D/g, '').replace(/^0/, '60')
   return `https://wa.me/${no}?text=${encodeURIComponent(teks)}`
 }
+
+export function Kredit({ className = '' }: { className?: string }) {
+  return (
+    <div className={`text-xs ${className}`}>
+      Design by: Akmal Nasir | <a href="https://akmalsys.com" target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">akmalsys.com</a>
+    </div>
+  )
+}

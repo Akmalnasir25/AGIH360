@@ -5,7 +5,7 @@ import {
   LayoutList, Network, PanelLeftClose, PanelLeftOpen, Table2, Settings, Sparkles, UserRound, Users, X,
 } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
-import { Logo, Modal } from './ui'
+import { Kredit, Logo, Modal } from './ui'
 import { bukaKataLaluan } from './KataLaluan'
 import type { Peranan } from '../lib/types'
 import { boleh, LABEL_PERANAN, type Tindakan } from '../lib/kuasa'
@@ -17,17 +17,17 @@ const MENU: { ke: string; label: string; ikon: typeof Users; perlu: Tindakan | n
   { ke: '/app/jawatankuasa', label: 'Agih Tugas', ikon: Network, perlu: 'lihat_pengurusan' },
   { ke: '/app/paparan-jk', label: 'Paparan JK', ikon: LayoutList, perlu: 'lihat_pengurusan' },
   { ke: '/app/kabinet', label: 'Kabinet', ikon: Table2, perlu: 'lihat_pengurusan' },
+  { ke: '/app/guru', label: 'Guru', ikon: Users, perlu: 'urus_guru' },
   { ke: '/app/amaran', label: 'Amaran', ikon: AlertTriangle, perlu: 'lihat_pengurusan', lencana: 'amaran' },
   { ke: '/app/analisis', label: 'Analisis Beban', ikon: BarChart3, perlu: 'lihat_pengurusan' },
-  { ke: '/app/guru', label: 'Guru', ikon: Users, perlu: 'urus_guru' },
-  { ke: '/app/tugas-luar', label: 'Tugas Luar', ikon: Dumbbell, perlu: 'tugas_luar' },
-  { ke: '/app/kelulusan', label: 'Kelulusan & Log', ikon: ClipboardCheck, perlu: 'log' },
-  { ke: '/app/eksport', label: 'Jana Dokumen', ikon: FileDown, perlu: 'eksport' },
   { ke: '/app/takwim', label: 'Takwim', ikon: CalendarDays, perlu: null },
   { ke: '/app/buku', label: 'Buku Pengurusan', ikon: BookOpen, perlu: 'buku' },
   { ke: '/app/surat', label: 'Surat Lantikan', ikon: FileText, perlu: 'surat' },
-  { ke: '/app/tetapan', label: 'Tetapan', ikon: Settings, perlu: 'urus_tetapan' },
+  { ke: '/app/eksport', label: 'Jana Dokumen', ikon: FileDown, perlu: 'eksport' },
+  { ke: '/app/tugas-luar', label: 'Tugas Luar', ikon: Dumbbell, perlu: 'tugas_luar' },
   { ke: '/app/tugas-saya', label: 'Tugas Saya', ikon: UserRound, perlu: null },
+  { ke: '/app/kelulusan', label: 'Kelulusan & Log', ikon: ClipboardCheck, perlu: 'log' },
+  { ke: '/app/tetapan', label: 'Tetapan', ikon: Settings, perlu: 'urus_tetapan' },
 ]
 
 export function Kerangka() {
@@ -125,6 +125,7 @@ export function Kerangka() {
       {simulasi && <SepandukSimulasi />}
       <main className={`px-4 sm:px-8 py-6 sm:py-8 max-w-[1400px] mx-auto ${tutupSisi ? 'lg:pl-20' : ''}`}>
         <Outlet />
+        <Kredit className="mt-10 pt-4 border-t border-navy-100 text-center text-navy-400 no-print" />
       </main>
       {ralat && (
         <div className="fixed bottom-4 right-4 z-[60] max-w-sm rounded-2xl bg-rose-600 text-white shadow-pop p-4 text-sm flex gap-3 animate-naik no-print">

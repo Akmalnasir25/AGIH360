@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, BarChart3, ClipboardPaste, FileText, History, Scale, ShieldCheck, Sparkles, UsersRound, Vote, Wand2 } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
-import { Logo } from '../components/ui'
+import { Kredit, Logo } from '../components/ui'
 
 export default function Utama() {
   const { mulaDemo, sesi } = useAplikasi()
@@ -165,6 +165,7 @@ export default function Utama() {
 
       <footer className="border-t border-navy-100 py-8 text-center text-sm text-navy-400">
         <div className="flex justify-center"><img src="/logo-penuh.png" alt="AGIH360" className="h-24 w-24 object-contain" /></div> <div className="mt-3">© {new Date().getFullYear()} AGIH360 · Dibina oleh guru, untuk guru.</div>
+        <Kredit className="mt-1" />
       </footer>
     </div>
   )

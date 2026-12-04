@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Building2, Clock, KeyRound, Mail, PauseCircle, RefreshCw } from 'lucide-react'
 import { useAplikasi, type Keahlian } from '../context/Aplikasi'
-import { Logo } from '../components/ui'
+import { Kredit, Logo } from '../components/ui'
 import { supabase, supabaseAda } from '../lib/supabase'
 import type { JenisSekolah } from '../lib/types'
 
@@ -17,12 +17,13 @@ function Bingkai({ children }: { children: React.ReactNode }) {
           <h2 className="text-4xl font-black leading-tight">Amanah diagih,<br /><span className="text-brand-400">beban ditimbang.</span></h2>
           <p className="text-navy-300 mt-4 max-w-sm">Setiap jawatan ada pemberatnya. Setiap guru ada angkanya. Mesyuarat agihan tugas jadi lebih tenang.</p>
         </div>
-        <div className="relative text-xs text-navy-400">Data setiap sekolah diasingkan sepenuhnya.</div>
+        <div className="relative text-xs text-navy-400">Data setiap sekolah diasingkan sepenuhnya.<Kredit className="mt-1" /></div>
       </div>
       <div className="flex items-center justify-center p-6 bg-white">
         <div className="w-full max-w-sm">
           <Link to="/" className="lg:hidden mb-6 inline-block"><img src="/logo-penuh.png" alt="AGIH360" className="h-28 w-28 object-contain" /></Link>
           {children}
+          <Kredit className="lg:hidden mt-8 text-center text-navy-400" />
         </div>
       </div>
     </div>
