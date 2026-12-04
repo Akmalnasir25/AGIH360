@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Accessibility, ArrowDown, ArrowUp, ImagePlus, Plus, Save, Trash2, UserCog } from 'lucide-react'
+import { Accessibility, ArrowDown, ArrowUp, CalendarPlus, Download, FileJson, FileSpreadsheet, ImagePlus, Loader2, Plus, Save, Trash2, UserCog } from 'lucide-react'
+import { sandaranExcel, sandaranJSON } from '../lib/sandaran'
+import { kalendarLalai, tambahHari } from '../lib/takwim'
 import { mampatImej } from '../components/KepalaSurat'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
@@ -68,6 +70,7 @@ export default function Tetapan() {
           <label className="flex items-center gap-2 text-sm mt-4"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={t.guna_faktor_gred} onChange={(e) => setT({ ...t, guna_faktor_gred: e.target.checked })} /> Ambil kira gred (gred tinggi dijangka memikul lebih)</label>
         </div>
 
+        <SesiSandaran />
         <UrusBidang />
         <JadualPemberat tajuk="Tahap Jawatankuasa" jadual="tahap" baris={d.tahap.map((x) => ({ id: x.id, nama: x.nama, nilai: x.faktor, susunan: x.susunan }))} medan="faktor" />
         <JadualPemberat tajuk="Tempoh" jadual="tempoh" baris={d.tempoh.map((x) => ({ id: x.id, nama: x.nama, nilai: x.faktor, susunan: x.susunan }))} medan="faktor" />
@@ -276,6 +279,79 @@ function MuatImej({ label, nota, nilai, set, lebar, jenis, had, kelas, melintang
         <p className="text-[11px] text-navy-400 mt-1.5">{nota}</p>
         {ralat && <p className="text-xs text-rose-600 mt-1">{ralat}</p>}
         {melintang && nilai && nisbah !== null && nisbah < 3 && <p className="text-xs text-amber-700 mt-1 font-semibold">Imej ini tidak melintang — ia akan nampak sangat besar di atas surat. Kepala surat penuh biasanya 4–6 kali lebih lebar daripada tingginya. Jika ini logo, buang dan guna mod "Format KPM" sahaja.</p>}
+      </div>
+    </div>
+  )
+}
+
+function SesiSandaran() {
+  const { k, ubah, stor } = useAplikasi()
+  const [sahkanEl, sahkan] = useSahkan()
+  const [sibuk, setSibuk] = useState<string | null>(null)
+  const [salinLantikan, setSalinLantikan] = useState(true)
+  const [salinTakwim, setSalinTakwim] = useState(true)
+  const [mesej, setMesej] = useState<string | null>(null)
+  if (!k) return null
+  const d = k.data
+  const tahun = d.sekolah.tahun_semasa, baru = tahun + 1
+  const bilLantikan = d.lantikan.filter((l) => l.tahun === tahun).length
+  const bilTakwim = d.takwim.filter((t) => t.tahun === tahun).length
+  const lalai = kalendarLalai(baru, d.sekolah.negeri)
+
+  const muatTurun = async (jenis: 'excel' | 'json') => {
+    setSibuk(jenis)
+    try { if (jenis === 'excel') await sandaranExcel(d); else await sandaranJSON(d) } finally { setSibuk(null) }
+  }
+
+  const mulaSesi = async () => {
+    const ok = await sahkan(
+      `Tukar sesi semasa daripada ${tahun} kepada ${baru}?\n\n` +
+      `• Data ${tahun} KEKAL sebagai sejarah (lantikan, takwim, tugas luar).\n` +
+      (salinLantikan ? `• ${bilLantikan} lantikan ${tahun} disalin ke ${baru} (guru aktif sahaja).\n` : `• Semua jawatan ${baru} bermula kosong.\n`) +
+      (salinTakwim && bilTakwim ? `• ${bilTakwim} aktiviti takwim disalin ke ${baru} pada hari yang sama dalam minggu (+52 minggu) — semak semula tarikh.\n` : '') +
+      (lalai ? `• Kalendar Akademik KPM ${baru} dimuat automatik.\n` : `• Kalendar cuti ${baru} perlu diisi sendiri dalam tab Takwim.\n`) +
+      `\nDisyorkan muat turun sandaran dahulu.`,
+      { tajuk: `Mula sesi ${baru}`, butang: `Mula sesi ${baru}`, bahaya: false })
+    if (!ok) return
+    setSibuk('sesi'); setMesej(null)
+    try {
+      const aktiviti = d.takwim.filter((t) => t.tahun === tahun)
+      let n = 0
+      await ubah(async (s) => {
+        await s.simpanSekolah({ tahun_semasa: baru })
+        if (salinLantikan) n = await s.salinTahunLepas()
+        if (lalai) await s.simpanBanyak('takwim_kalendar', lalai.entri.map((e) => ({ ...e, tahun: baru })))
+        if (salinTakwim && aktiviti.length) {
+          const anjak = (t: string) => tambahHari(t, 364)
+          await s.simpanBanyak('takwim', aktiviti.map((a) => ({ tahun: baru, tarikh: anjak(a.tarikh), tarikh_tamat: a.tarikh_tamat ? anjak(a.tarikh_tamat) : null, bidang_id: a.bidang_id, aktiviti: a.aktiviti.split(String(tahun)).join(String(baru)), susunan: a.susunan }))
+            .filter((a) => a.tarikh.startsWith(String(baru)) && (!a.tarikh_tamat || a.tarikh_tamat.startsWith(String(baru)))))
+        }
+      })
+      setMesej(`Sesi ${baru} dimulakan.${salinLantikan ? ` ${n} lantikan disalin.` : ''}`)
+    } finally { setSibuk(null) }
+  }
+
+  return (
+    <div className="kad p-5 lg:col-span-2">
+      {sahkanEl}
+      <div className="grid md:grid-cols-2 gap-6">
+        <div>
+          <h3 className="font-bold flex items-center gap-2"><Download size={17} className="text-brand-600" /> Sandaran data</h3>
+          <p className="text-xs text-navy-500 mt-1 mb-3">Muat turun salinan semua data sekolah: guru, jawatankuasa, jawatan &amp; sejarah lantikan, tugas luar, takwim dan kalendar cuti. Simpan di Google Drive / komputer sekolah. Disyorkan sebulan sekali dan sebelum perubahan besar.</p>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => void muatTurun('excel')} disabled={!!sibuk} className="btn-utama">{sibuk === 'excel' ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} />} Excel (mudah dibaca)</button>
+            <button onClick={() => void muatTurun('json')} disabled={!!sibuk} className="btn-garis">{sibuk === 'json' ? <Loader2 size={16} className="animate-spin" /> : <FileJson size={16} />} JSON (salinan penuh)</button>
+          </div>
+        </div>
+        <div className="md:border-l md:border-navy-100 md:pl-6">
+          <h3 className="font-bold flex items-center gap-2"><CalendarPlus size={17} className="text-brand-600" /> Mula sesi {baru}</h3>
+          <p className="text-xs text-navy-500 mt-1 mb-3">Pindah ke sesi baharu dengan satu klik. Struktur jawatankuasa &amp; senarai guru dikekalkan; rekod {tahun} kekal sebagai sejarah.</p>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={salinLantikan} onChange={(e) => setSalinLantikan(e.target.checked)} /> Salin {bilLantikan} lantikan {tahun} sebagai permulaan</label>
+          <label className="flex items-center gap-2 text-sm mt-1"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={salinTakwim} disabled={!bilTakwim} onChange={(e) => setSalinTakwim(e.target.checked)} /> Salin {bilTakwim} aktiviti takwim (hari sama, +52 minggu)</label>
+          <div className="text-[11px] text-navy-400 mt-1">{lalai ? `Kalendar Akademik KPM ${baru} akan dimuat automatik.` : `Kalendar KPM ${baru} belum tersedia dalam sistem — isi cuti & penggal dalam tab Takwim selepas ini.`}</div>
+          <button onClick={() => void mulaSesi()} disabled={!!sibuk || stor?.mod === 'simulasi'} className="btn-gelap mt-3">{sibuk === 'sesi' ? <Loader2 size={16} className="animate-spin" /> : <CalendarPlus size={16} />} Mula sesi {baru}</button>
+          {mesej && <div className="mt-2 text-sm text-brand-700 font-semibold">{mesej}</div>}
+        </div>
       </div>
     </div>
   )

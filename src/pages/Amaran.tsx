@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertOctagon, AlertTriangle, CheckCircle2, ChevronRight, Info, MessageSquareReply, Send } from 'lucide-react'
+import { AutoAgih } from '../components/AutoAgih'
+import { STATUS_KUNCI } from '../lib/stor'
+import { AlertOctagon, AlertTriangle, Wand2, CheckCircle2, ChevronRight, Info, MessageSquareReply, Send } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
 import { Avatar, Kosong } from '../components/ui'
@@ -16,11 +18,13 @@ const SUSUN: TahapAmaran[] = ['tinggi', 'sederhana', 'info']
 const HAD = 6
 
 export default function Amaran() {
-  const { k } = useAplikasi()
+  const { k, peranan, bidangSaya } = useAplikasi()
+  const [auto, setAuto] = useState(false)
   const [tahap, setTahap] = useState<TahapAmaran | null>(null)
   const [buka, setBuka] = useState<Set<string>>(new Set())
   const semua = useMemo(() => (k ? kiraAmaran(k) : []), [k])
   if (!k) return null
+  const kosong = k.data.slot.filter((x) => !k.pemegangSlot.has(x.id)).length
   const bilTahap = (t: TahapAmaran) => semua.filter((a) => a.tahap === t).length
   // Kumpul ikut kategori, kritikal dahulu
   const kumpulan = Object.entries(KATEGORI)
@@ -30,7 +34,10 @@ export default function Amaran() {
 
   return (
     <div className="animate-naik">
-      <TajukHalaman tajuk="Amaran" sub="Semakan automatik setiap kali agihan berubah. Klik baris untuk terus ke tempatnya." />
+      <TajukHalaman tajuk="Amaran" sub="Semakan automatik setiap kali agihan berubah. Klik baris untuk terus ke tempatnya."
+        tindakan={!STATUS_KUNCI.includes(k.data.kelulusan.status) && boleh(peranan, 'lantik', null, bidangSaya) && kosong > 0
+          ? <button onClick={() => setAuto(true)} className="btn-gelap"><Wand2 size={16} /> Cadang guru untuk {kosong} jawatan kosong</button> : undefined} />
+      {auto && <AutoAgih tutup={() => setAuto(false)} bidangAwal={bidangSaya} />}
       <div className="flex flex-wrap gap-2 mb-5">
         <button onClick={() => setTahap(null)} className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${!tahap ? 'bg-navy-900 text-white' : 'bg-white border border-navy-200'}`}>Semua <span className="opacity-60">{semua.length}</span></button>
         {SUSUN.map((t) => { const G = GAYA[t]; return (

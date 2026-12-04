@@ -120,29 +120,37 @@ export function binaHari(tahun: number, kalendar: KalendarHari[], kumpulan: Kump
   const k = kalendar.filter((x) => x.tahun === tahun)
   const dalam = (t: string, x: KalendarHari) => t >= x.tarikh_mula && t <= x.tarikh_tamat
   const out: InfoHari[] = []
-  let minggu = 0, hariKe = 0, mingguAktif = false
+  let hariKe = 0
   for (let t = `${tahun}-01-01`; t <= `${tahun}-12-31`; t = tambahHari(t, 1)) {
     const hr = hariMinggu(t)
     const kena = k.filter((x) => dalam(t, x))
     const penggal = kena.find((x) => x.jenis === 'penggal')
     const ganti = kena.find((x) => x.jenis === 'hari_sekolah')
     const cuti = KEUTAMAAN.map((j) => kena.filter((x) => x.jenis === j)).flat()
-    if (hr === mulaMinggu) mingguAktif = false
     let status: StatusHari
     if (ganti) status = 'sekolah'
     else if (cuti.length) status = 'cuti'
     else if (hujung.includes(hr)) status = 'hujung'
     else if (penggal) status = 'sekolah'
     else status = 'luar'
-    // Minggu persekolahan: setiap minggu yang ada hari dalam penggal (walaupun bercuti) mendapat nombor berturutan
     const info: InfoHari = { tarikh: t, hari: hr, status, label: [...cuti.map((x) => x.nama), ...(ganti ? [ganti.nama] : [])].filter((v, i, a) => a.indexOf(v) === i), jenisCuti: cuti[0]?.jenis }
-    if ((penggal || ganti) && !hujung.includes(hr)) {
-      if (!mingguAktif) { minggu++; mingguAktif = true; info.awalMinggu = true }
-    }
-    if (mingguAktif) info.minggu = minggu
     if (status === 'sekolah') info.hariKe = ++hariKe
     out.push(info)
   }
+  // Minggu persekolahan: hanya minggu yang ada sekurang-kurangnya SATU hari persekolahan diberi nombor
+  // (minggu cuti penggal & minggu yang cuti sepenuhnya tidak dikira).
+  let minggu = 0, kumpul: InfoHari[] = []
+  const tutup = () => {
+    if (kumpul.some((h) => h.status === 'sekolah')) {
+      minggu++
+      for (const h of kumpul) h.minggu = minggu
+      const awal = kumpul.find((h) => !hujung.includes(h.hari)) ?? kumpul[0]
+      awal.awalMinggu = true
+    }
+    kumpul = []
+  }
+  for (const h of out) { if (h.hari === mulaMinggu) tutup(); kumpul.push(h) }
+  tutup()
   return out
 }
 
@@ -229,4 +237,74 @@ export async function keExcelTakwim(namaSekolah: string, tahun: number, bulan: B
   const buf = await wb.xlsx.writeBuffer()
   const { saveAs } = await import('file-saver')
   saveAs(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `TAKWIM ${tahun} — ${namaSekolah}.xlsx`)
+}
+
+// ───────────────────────── Senarai Minggu Akademik ─────────────────────────
+export interface MingguAkademik {
+  minggu: number
+  mula: string          // hari bekerja pertama minggu tersebut
+  tamat: string         // hari bekerja terakhir minggu tersebut
+  hariSekolah: number
+  penggal: string | null
+  catatan: string[]     // cuti dalam minggu (hari bekerja)
+}
+
+/** Senarai minggu persekolahan (M1..Mn) berdasarkan kalendar takwim. */
+export function senaraiMinggu(hari: InfoHari[], kalendar: KalendarHari[], tahun: number, kumpulan: Kumpulan = 'B'): MingguAkademik[] {
+  const hujung = kumpulan === 'A' ? [5, 6] : [6, 0]
+  const penggal = kalendar.filter((x) => x.tahun === tahun && x.jenis === 'penggal').sort((a, b) => a.tarikh_mula.localeCompare(b.tarikh_mula))
+  const out = new Map<number, MingguAkademik>()
+  for (const h of hari) {
+    if (!h.minggu || (hujung.includes(h.hari) && h.status !== 'sekolah')) continue
+    let m = out.get(h.minggu)
+    if (!m) {
+      const p = penggal.findIndex((x) => h.tarikh >= x.tarikh_mula && h.tarikh <= x.tarikh_tamat)
+      m = { minggu: h.minggu, mula: h.tarikh, tamat: h.tarikh, hariSekolah: 0, penggal: p >= 0 ? penggal[p].nama : null, catatan: [] }
+      out.set(h.minggu, m)
+    }
+    m.tamat = h.tarikh
+    if (h.status === 'sekolah') m.hariSekolah++
+    if (h.status === 'cuti') for (const l of h.label) if (!m.catatan.includes(l)) m.catatan.push(l)
+  }
+  return [...out.values()]
+}
+
+export const julatTarikh = (a: string, b: string) => {
+  const [, ma] = a.split('-').map(Number), [yb, mb] = b.split('-').map(Number)
+  if (a === b) return formatTarikh(a, true)
+  return ma === mb ? `${Number(a.slice(8))} – ${Number(b.slice(8))} ${BULAN[mb - 1]} ${yb}` : `${formatTarikh(a)} – ${formatTarikh(b, true)}`
+}
+
+/** Eksport Excel senarai minggu akademik. */
+export async function keExcelMinggu(namaSekolah: string, tahun: number, minggu: MingguAkademik[]) {
+  const E = (await import('exceljs')).default
+  const wb = new E.Workbook()
+  wb.creator = 'AGIH360'
+  const ws = wb.addWorksheet(`MINGGU ${tahun}`, { views: [{ state: 'frozen', ySplit: 4 }], pageSetup: { orientation: 'portrait', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+  const garis = { style: 'thin' as const, color: { argb: 'FF8A9FBD' } }
+  const kotak = { top: garis, bottom: garis, left: garis, right: garis }
+  ws.columns = [{ width: 9 }, { width: 14 }, { width: 14 }, { width: 28 }, { width: 10 }, { width: 18 }, { width: 44 }]
+  ws.mergeCells(1, 1, 1, 7); ws.getCell(1, 1).value = `KALENDAR MINGGU AKADEMIK SESI ${tahun}`
+  ws.getCell(1, 1).font = { bold: true, size: 14 }; ws.getCell(1, 1).alignment = { horizontal: 'center' }
+  ws.mergeCells(2, 1, 2, 7); ws.getCell(2, 1).value = namaSekolah.toUpperCase()
+  ws.getCell(2, 1).font = { bold: true, size: 11 }; ws.getCell(2, 1).alignment = { horizontal: 'center' }
+  const kep = ws.getRow(4)
+  kep.values = ['MINGGU', 'MULA', 'TAMAT', 'TARIKH', 'HARI SEKOLAH', 'PENGGAL', 'CATATAN / CUTI']
+  kep.eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B1F3A' } }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = kotak })
+  let lepas: string | null = null
+  for (const m of minggu) {
+    const tukar = m.penggal !== lepas; lepas = m.penggal
+    const r = ws.addRow([`M${m.minggu}`, formatTarikh(m.mula, true), formatTarikh(m.tamat, true), julatTarikh(m.mula, m.tamat), m.hariSekolah, m.penggal ?? '', m.catatan.join('; ')])
+    r.eachCell({ includeEmpty: true }, (c, i) => {
+      c.border = { ...kotak, ...(tukar ? { top: { style: 'medium' as const, color: { argb: 'FF0B1F3A' } } } : {}) }
+      c.alignment = { vertical: 'middle', horizontal: i <= 3 || i === 5 ? 'center' : 'left', wrapText: true }
+      if (m.catatan.length) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: m.hariSekolah === 0 ? 'FFFFE4E6' : 'FFFEF3C7' } }
+    })
+    r.getCell(1).font = { bold: true }
+  }
+  const jum = ws.addRow(['', '', '', 'JUMLAH', minggu.reduce((a, m) => a + m.hariSekolah, 0), `${minggu.length} minggu`, ''])
+  jum.font = { bold: true }
+  const buf = await wb.xlsx.writeBuffer()
+  const { saveAs } = await import('file-saver')
+  saveAs(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `MINGGU AKADEMIK ${tahun} — ${namaSekolah}.xlsx`)
 }

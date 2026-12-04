@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AlertOctagon, ArrowRight, CheckCircle2, Feather, Inbox, Scale, UserX } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
+import { TakwimMinggu } from '../components/TakwimMinggu'
 import { Avatar, BarIndeks, KadStat, TITIK_STATUS, WARNA_BIDANG, f2 } from '../components/ui'
 import type { StatusBeban } from '../lib/indeks'
 
@@ -59,6 +60,8 @@ export default function PapanPemuka() {
         <KadStat warna="amber" ikon={<UserX size={16} />} label="Belum ditugaskan" nilai={s.kira('tiada_tugas')} sub="Tiada sebarang jawatan" onClick={() => pergi('tiada_tugas')} />
         <KadStat warna="navy" ikon={<Inbox size={16} />} label="Jawatan kosong" nilai={s.kosongSlot} sub={`${s.wajibKosong.length} JK wajib belum lengkap`} onClick={() => nav('/app/jawatankuasa?kosong=1')} />
       </div>
+
+      <TakwimMinggu d={k.data} kelas="mt-5" />
 
       <div className="mt-5 grid lg:grid-cols-3 gap-5">
         {/* Taburan */}

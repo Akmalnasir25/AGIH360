@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Award, MessageSquarePlus, Printer, Send, UserRound } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
+import { TakwimMinggu } from '../components/TakwimMinggu'
 import { BarIndeks, CipStatus, Kosong, WARNA_BIDANG, f1, f2 } from '../components/ui'
 import { SatuSurat } from './Surat'
 import { kiraSatu, ringkas, type BarisIndeks, type HasilIndeks } from '../lib/indeks'
@@ -93,6 +94,7 @@ export default function TugasSaya() {
     <div className="animate-naik max-w-4xl">
       <TajukHalaman tajuk={`Salam, ${g.nama.replace(/ (bin|binti|a\/l|a\/p|anak) .*/i, '')}`} sub={`Tugas anda bagi sesi ${k.data.sekolah.tahun_semasa}`}
         tindakan={tugas.length > 0 && <button onClick={() => setSurat(true)} className="btn-utama"><Printer size={16} /> Surat lantikan saya</button>} />
+      <TakwimMinggu d={k.data} kelas="mb-4" />
       {hasil && (
         <div className="grid sm:grid-cols-[260px_1fr] gap-4">
           <div className="rounded-3xl bg-gradient-to-br from-navy-900 to-navy-950 text-white p-6 relative overflow-hidden">

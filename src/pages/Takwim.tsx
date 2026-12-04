@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react'
-import { BookOpen, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Download, FileDown, Loader2, Pencil, Plus, Settings2, Trash2, Umbrella } from 'lucide-react'
+import { BookOpen, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Download, FileDown, Loader2, Pencil, Plus, Printer, Settings2, Trash2, Umbrella } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
 import { KadStat, Modal, WARNA_BIDANG, useSahkan } from '../components/ui'
 import { boleh } from '../lib/kuasa'
 import {
-  BULAN, HARI, WARNA_JENIS, aktivitiPada, binaBulanTakwim, binaHari, formatTarikh, kalendarLalai, keExcelTakwim, kumpulanNegeri, ringkasTakwim, teksAktiviti,
-  type InfoHari,
+  BULAN, HARI, WARNA_JENIS, aktivitiPada, julatTarikh, keExcelMinggu, senaraiMinggu, binaBulanTakwim, binaHari, formatTarikh, kalendarLalai, keExcelTakwim, kumpulanNegeri, ringkasTakwim, teksAktiviti,
+  type InfoHari, type Kumpulan,
 } from '../lib/takwim'
 import type { JenisKalendar, KalendarHari, Takwim as T } from '../lib/types'
 
-type Paparan = 'bulan' | 'tahun'
+type Paparan = 'bulan' | 'tahun' | 'minggu'
 
 /** Takwim Tahunan — PK & SU isi aktiviti ikut bidang; hari & minggu persekolahan dikira daripada kalendar. */
 export default function Takwim() {
@@ -84,7 +84,7 @@ export default function Takwim() {
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex rounded-full bg-white border border-navy-200 p-1">
-          {([['bulan', 'Bulanan'], ['tahun', 'Setahun']] as const).map(([v, l]) => (
+          {([['bulan', 'Bulanan'], ['tahun', 'Setahun'], ['minggu', 'Minggu Akademik']] as const).map(([v, l]) => (
             <button key={v} onClick={() => setPaparan(v)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${paparan === v ? 'bg-navy-900 text-white' : 'text-navy-600 hover:bg-navy-50'}`}>{l}</button>
           ))}
         </div>
@@ -100,7 +100,9 @@ export default function Takwim() {
         <Petunjuk />
       </div>
 
-      {paparan === 'bulan'
+      {paparan === 'minggu'
+        ? <SenaraiMinggu nama={d.sekolah.nama} tahun={tahun} hari={hari} kalendar={d.kalendar} kump={kump} pilih={(b) => { setBulan(b); setPaparan('bulan') }} />
+        : paparan === 'bulan'
         ? <JadualBulan bulan={bulan} hari={hari} takwim={takwim} bidang={bidang} bolehIsi={bolehIsi} tambah={tambah} sunting={setBorang} />
         : <KalendarTahun tahun={tahun} hari={hari} takwim={takwim} pilih={(b) => { setBulan(b); setPaparan('bulan') }} />}
 
@@ -341,5 +343,50 @@ function UrusKalendar({ tutup, tahun, lalai }: { tutup: () => void; tahun: numbe
         })}
       </div>
     </Modal>
+  )
+}
+
+function SenaraiMinggu({ nama, tahun, hari, kalendar, kump, pilih }: { nama: string; tahun: number; hari: InfoHari[]; kalendar: KalendarHari[]; kump: Kumpulan; pilih: (bulan: number) => void }) {
+  const senarai = useMemo(() => senaraiMinggu(hari, kalendar, tahun, kump), [hari, kalendar, tahun, kump])
+  const [sibuk, setSibuk] = useState(false)
+  const kini = new Date().toISOString().slice(0, 10)
+  if (!senarai.length) return <div className="kad p-8 text-center text-navy-500">Belum ada penggal dalam kalendar {tahun}. Muat Kalendar KPM atau tambah penggal melalui <b>Cuti &amp; penggal</b>.</div>
+  let lepas: string | null = null
+  return (
+    <div className="kad overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-navy-100">
+        <div>
+          <h3 className="font-bold">Kalendar Minggu Akademik {tahun}</h3>
+          <p className="text-xs text-navy-500">Dikira daripada kalendar takwim (penggal &amp; cuti). {senarai.length} minggu · {senarai.reduce((a, m) => a + m.hariSekolah, 0)} hari persekolahan. Klik baris untuk buka bulan tersebut.</p>
+        </div>
+        <div className="flex gap-2 no-print">
+          <button onClick={() => window.print()} className="btn-garis"><Printer size={16} /> Cetak</button>
+          <button disabled={sibuk} onClick={async () => { setSibuk(true); try { await keExcelMinggu(nama, tahun, senarai) } finally { setSibuk(false) } }} className="btn-utama">{sibuk ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />} Muat turun Excel</button>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-navy-950 text-white text-xs uppercase tracking-wide">
+            <tr><th className="px-3 py-2.5 w-20">Minggu</th><th className="px-3 py-2.5 text-left">Tarikh</th><th className="px-3 py-2.5 w-24">Hari sekolah</th><th className="px-3 py-2.5 text-left">Penggal</th><th className="px-3 py-2.5 text-left">Catatan / cuti</th></tr>
+          </thead>
+          <tbody>
+            {senarai.map((m) => {
+              const baru = m.penggal !== lepas; lepas = m.penggal
+              const ini = kini >= m.mula && kini <= m.tamat
+              return (
+                <tr key={m.minggu} onClick={() => pilih(Number(m.mula.slice(5, 7)) - 1)}
+                  className={`cursor-pointer hover:bg-brand-50/50 border-b border-navy-100 ${baru ? 'border-t-2 border-t-navy-300' : ''} ${ini ? 'bg-brand-50' : m.hariSekolah === 0 ? 'bg-rose-50/60' : m.catatan.length ? 'bg-amber-50/50' : ''}`}>
+                  <td className="px-3 py-2 text-center"><span className={`inline-block rounded-lg px-2 py-0.5 font-black text-xs ${ini ? 'bg-brand-500 text-white' : 'bg-navy-900 text-white'}`}>M{m.minggu}</span></td>
+                  <td className="px-3 py-2 font-medium whitespace-nowrap">{julatTarikh(m.mula, m.tamat)}{ini && <span className="ml-2 text-[10px] font-bold text-brand-700 uppercase">minggu ini</span>}</td>
+                  <td className="px-3 py-2 text-center font-mono">{m.hariSekolah}</td>
+                  <td className="px-3 py-2 text-navy-600 whitespace-nowrap">{baru ? m.penggal ?? '' : ''}</td>
+                  <td className="px-3 py-2 text-xs text-navy-600">{m.catatan.join(' · ')}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   )
 }

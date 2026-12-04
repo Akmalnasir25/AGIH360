@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { FileDown, Loader2, Plus, RefreshCw, Search, UserMinus, UserPlus, X } from 'lucide-react'
+import { FileDown, Loader2, Plus, RefreshCw, Search, UserMinus, UserPlus, Wand2, X } from 'lucide-react'
+import { AutoAgih } from '../components/AutoAgih'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
 import { Modal, TITIK_STATUS, WARNA_BIDANG, useSahkan } from '../components/ui'
@@ -22,6 +23,7 @@ export default function Kabinet() {
   const [cari, setCari] = useState('')
   const [staf, setStaf] = useState(false)
   const [sibuk, setSibuk] = useState(false)
+  const [auto, setAuto] = useState(false)
 
   const kab = useMemo(() => (k ? binaKabinet(k, { termasukStaf: staf }) : null), [k, staf])
   const baris = useMemo(() => {
@@ -46,6 +48,7 @@ export default function Kabinet() {
 
   const sel = 'border-b border-r border-navy-100 px-2 py-1.5 align-top'
   const terkunci = STATUS_KUNCI.includes(d.kelulusan.status)
+  const kosong = d.slot.filter((x) => !k.pemegangSlot.has(x.id)).length
   const bolehLantik = (bid: string) => !terkunci && boleh(peranan, 'lantik', bid, bidangSaya)
   const klik = (guruId: string, bidangId: string, kelas: KelasPeranan) => bolehLantik(bidangId) && setLantik({ guruId, bidangId, kelas })
   const selKlik = (bid: string) => `${sel} relative group/sel ${bolehLantik(bid) ? 'cursor-pointer hover:bg-brand-50/60' : ''}`
@@ -55,7 +58,8 @@ export default function Kabinet() {
   return (
     <div className="animate-naik">
       <TajukHalaman tajuk="Kabinet" sub={`Satu baris setiap guru: jawatan Ketua / Setiausaha / AJK ikut bidang, serta subjek yang diajar.${terkunci ? ' Agihan telah ' + d.kelulusan.status + ' — paparan sahaja.' : ' Klik mana-mana sel untuk lantik, tukar atau gugurkan.'}`}
-        tindakan={<button onClick={() => void eksport()} disabled={sibuk || !baris.length} className="btn-utama">{sibuk ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />} Eksport Excel</button>} />
+        tindakan={<>{!terkunci && boleh(peranan, 'lantik', null, bidangSaya) && <button onClick={() => setAuto(true)} className="btn-gelap"><Wand2 size={16} /> Cadang guru{kosong ? ` (${kosong} kosong)` : ''}</button>}<button onClick={() => void eksport()} disabled={sibuk || !baris.length} className="btn-utama">{sibuk ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />} Eksport Excel</button></>} />
+      {auto && <AutoAgih tutup={() => setAuto(false)} bidangAwal={bidangPilih !== 'semua' ? bidangPilih : bidangSaya} />}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex rounded-full bg-white border border-navy-200 p-1">
