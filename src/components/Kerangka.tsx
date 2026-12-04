@@ -22,7 +22,7 @@ const KUMPULAN: { id: string; tajuk: string | null; item: ItemMenu[] }[] = [
     { ke: '/app/jawatankuasa', label: 'Agih Tugas', ikon: Network, perlu: 'lihat_pengurusan' },
     { ke: '/app/paparan-jk', label: 'Paparan JK', ikon: LayoutList, perlu: 'lihat_pengurusan' },
     { ke: '/app/kabinet', label: 'Kabinet', ikon: Table2, perlu: 'lihat_pengurusan' },
-    { ke: '/app/guru', label: 'Guru', ikon: Users, perlu: 'urus_guru' },
+    { ke: '/app/guru', label: 'Guru & Staf', ikon: Users, perlu: 'urus_guru' },
     { ke: '/app/tugas-luar', label: 'Tugas Luar', ikon: Dumbbell, perlu: 'tugas_luar' },
   ] },
   { id: 'dokumen', tajuk: 'Perancangan & Dokumen', item: [
