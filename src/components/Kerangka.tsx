@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle, BarChart3, BookOpen, CalendarDays, KeyRound, ShieldCheck, ClipboardCheck, Dumbbell, FileDown, FileText, FlaskConical, LayoutDashboard, LogOut, Menu,
-  LayoutList, Network, Table2, Settings, Sparkles, UserRound, Users, X,
+  LayoutList, Network, PanelLeftClose, PanelLeftOpen, Table2, Settings, Sparkles, UserRound, Users, X,
 } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
 import { Logo, Modal } from './ui'
@@ -33,6 +33,8 @@ const MENU: { ke: string; label: string; ikon: typeof Users; perlu: Tindakan | n
 export function Kerangka() {
   const { data, k, peranan, bidangSaya, stor, keluar, keluarDemo, tukarPerananDemo, keahlian, pilihSekolah, sesi, simulasi, ralat, tutupRalat, pemilik } = useAplikasi()
   const [buka, setBuka] = useState(false)
+  const [tutupSisi, setTutupSisi] = useState(() => localStorage.getItem('agih360.sidebar') === 'tutup')
+  const togolSisi = (t: boolean) => { setTutupSisi(t); localStorage.setItem('agih360.sidebar', t ? 'tutup' : 'buka') }
   const nav = useNavigate()
   const demo = stor?.mod === 'demo' || (simulasi && !sesi)
   const bilAmaran = useMemo(() => (k && boleh(peranan, 'lihat_pengurusan') ? kiraAmaran(k).filter((a) => a.tahap === 'tinggi').length : 0), [k, peranan])
@@ -43,6 +45,7 @@ export function Kerangka() {
       <div className="px-5 pt-6 pb-5 flex items-center justify-between">
         <Logo terang />
         <button className="lg:hidden text-navy-300" onClick={() => setBuka(false)}><X /></button>
+        <button className="hidden lg:block rounded-lg p-1.5 text-navy-300 hover:bg-white/10 hover:text-white" title="Tutup sidebar" onClick={() => togolSisi(true)}><PanelLeftClose size={18} /></button>
       </div>
       {data && (
         <div className="mx-4 mb-4 rounded-2xl bg-white/5 border border-white/10 p-3">
@@ -101,8 +104,14 @@ export function Kerangka() {
   )
 
   return (
-    <div className="min-h-screen lg:pl-64">
-      <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-64 no-print">{sidebar}</aside>
+    <div className={`min-h-screen transition-[padding] duration-200 ${tutupSisi ? '' : 'lg:pl-64'}`}>
+      <aside className={`hidden lg:block fixed inset-y-0 left-0 z-30 w-64 no-print transition-transform duration-200 ${tutupSisi ? '-translate-x-full' : ''}`}>{sidebar}</aside>
+      {tutupSisi && (
+        <button onClick={() => togolSisi(false)} title="Buka sidebar"
+          className="hidden lg:flex fixed top-4 left-4 z-30 items-center gap-1.5 rounded-xl bg-navy-950 text-white px-2.5 py-2 shadow-pop hover:bg-navy-900 no-print">
+          <PanelLeftOpen size={18} />
+        </button>
+      )}
       {buka && (
         <div className="lg:hidden fixed inset-0 z-40 no-print">
           <div className="absolute inset-0 bg-navy-950/60" onClick={() => setBuka(false)} />
@@ -114,7 +123,7 @@ export function Kerangka() {
         <button onClick={() => setBuka(true)} className="rounded-xl p-2 hover:bg-navy-50"><Menu /></button>
       </header>
       {simulasi && <SepandukSimulasi />}
-      <main className="px-4 sm:px-8 py-6 sm:py-8 max-w-[1400px] mx-auto">
+      <main className={`px-4 sm:px-8 py-6 sm:py-8 max-w-[1400px] mx-auto ${tutupSisi ? 'lg:pl-20' : ''}`}>
         <Outlet />
       </main>
       {ralat && (
