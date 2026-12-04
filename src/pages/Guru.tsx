@@ -41,20 +41,21 @@ export default function Guru() {
     const h = k.hasil.get(g.id)
     return (
       <tr key={g.id} onClick={() => setSunting(g)} className="hover:bg-navy-50/50 cursor-pointer">
-        <td className="px-4 py-2.5 min-w-[240px]">
+        <td className="px-4 py-2.5 sm:min-w-[240px]">
           <div className="flex items-center gap-2.5">
             <Avatar nama={g.nama} kecil />
             <div className="min-w-0">
               <div className="font-semibold leading-snug">{g.nama}</div>
               <div className="text-[11px] text-navy-400 flex flex-wrap gap-x-2">
-                {g.tag && <span>{g.tag}</span>}
+                <span className="sm:hidden">{[g.gred_id ? gred.get(g.gred_id)?.replace(' dan ke bawah', '↓') : null, !staf(g) && g.masa_seminggu > 0 ? `${g.masa_seminggu} masa` : null].filter(Boolean).join(' · ')}</span>
+              {g.tag && <span>{g.tag}</span>}
                 {g.emel ? <span className="text-navy-400">{g.emel}</span> : !staf(g) && <span className="text-amber-600 font-semibold">tiada e-mel</span>}
               </div>
             </div>
           </div>
         </td>
-        <td className="px-3 py-2.5 whitespace-nowrap text-xs">{g.gred_id ? gred.get(g.gred_id)?.replace(' dan ke bawah', '↓') : <span className="text-navy-300">—</span>}</td>
-        <td className="px-3 py-2.5 text-center">
+        <td className="px-3 py-2.5 whitespace-nowrap text-xs hidden sm:table-cell">{g.gred_id ? gred.get(g.gred_id)?.replace(' dan ke bawah', '↓') : <span className="text-navy-300">—</span>}</td>
+        <td className="px-3 py-2.5 text-center hidden sm:table-cell">
           {staf(g) ? <span className="text-navy-300">—</span> : g.masa_seminggu > 0 ? <span className="font-mono">{g.masa_seminggu}</span> : <span title="Belum diisi — diandaikan median" className="cip bg-amber-100 text-amber-800 whitespace-nowrap">belum diisi</span>}
           {g.kelas_peperiksaan && <div className="text-[10px] text-violet-600 font-semibold">+ peperiksaan</div>}
         </td>
@@ -99,7 +100,7 @@ export default function Guru() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-navy-50/70 text-[11px] uppercase tracking-wider text-navy-500">
-                <tr><th className="text-left px-4 py-3">Guru</th><th className="px-3 py-3 text-left">Gred</th><th className="px-3 py-3 text-center">Masa / minggu</th><th className="px-3 py-3 text-left hidden xl:table-cell">Kepakaran</th><th className="px-3 py-3 text-left">Beban</th><th className="w-10" /></tr>
+                <tr><th className="text-left px-4 py-3">Guru</th><th className="px-3 py-3 text-left hidden sm:table-cell">Gred</th><th className="px-3 py-3 text-center hidden sm:table-cell">Masa / minggu</th><th className="px-3 py-3 text-left hidden xl:table-cell">Kepakaran</th><th className="px-3 py-3 text-left">Beban</th><th className="w-10" /></tr>
               </thead>
               <tbody className="divide-y divide-navy-100">
                 {senarai.filter((g) => !staf(g)).map(baris)}
@@ -130,7 +131,7 @@ function SuntingGuru({ g, tutup }: { g: Partial<G>; tutup: () => void }) {
     if (!f.nama?.trim()) return setRalat('Nama diperlukan')
     try {
       await ubah((s) => s.simpan('guru', {
-        id: f.id, nama: f.nama!.trim(), emel: f.emel?.trim().toLowerCase() || null, telefon: f.telefon || null,
+        id: f.id, nama: f.nama!.trim(), emel: f.emel?.trim().toLowerCase() || null, telefon: f.telefon?.replace(/[^0-9+]/g, '') || null,
         gred_id: f.gred_id || null, masa_seminggu: Number(f.masa_seminggu) || 0, kelas_peperiksaan: !!f.kelas_peperiksaan,
         status: f.status ?? 'aktif', dikecualikan: !!f.dikecualikan, tag: f.tag || null, kepakaran: f.kepakaran || null,
       }))
@@ -195,7 +196,7 @@ function TampalGuru({ tutup, awal }: { tutup: () => void; awal?: { nama: string;
         return {
           nama, emel: emel.toLowerCase() || null, gred_id: padanGred(gred, k.data.gred), gredTeks: gred,
           masa_seminggu: Number(masa) || 0, kelas_peperiksaan: /^(y|ya|yes|1|true|✓)$/i.test(pep),
-          tag: tag || null, dikecualikan: KECUALI.test(tag), kepakaran: kepakaran || null, telefon: telefon || null,
+          tag: tag || null, dikecualikan: KECUALI.test(tag), kepakaran: kepakaran || null, telefon: telefon.replace(/[^0-9+]/g, '') || null,
         }
       })
   }, [teks, k, awal])

@@ -367,7 +367,7 @@ function SenaraiMinggu({ nama, tahun, hari, kalendar, kump, pilih }: { nama: str
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-navy-950 text-white text-xs uppercase tracking-wide">
-            <tr><th className="px-3 py-2.5 w-20">Minggu</th><th className="px-3 py-2.5 text-left">Tarikh</th><th className="px-3 py-2.5 w-24">Hari sekolah</th><th className="px-3 py-2.5 text-left">Penggal</th><th className="px-3 py-2.5 text-left">Catatan / cuti</th></tr>
+            <tr><th className="px-3 py-2.5 w-20">Minggu</th><th className="px-3 py-2.5 text-left">Tarikh</th><th className="px-3 py-2.5 w-24">Hari sekolah</th><th className="px-3 py-2.5 text-left hidden sm:table-cell">Penggal</th><th className="px-3 py-2.5 text-left hidden sm:table-cell">Catatan / cuti</th></tr>
           </thead>
           <tbody>
             {senarai.map((m) => {
@@ -377,10 +377,10 @@ function SenaraiMinggu({ nama, tahun, hari, kalendar, kump, pilih }: { nama: str
                 <tr key={m.minggu} onClick={() => pilih(Number(m.mula.slice(5, 7)) - 1)}
                   className={`cursor-pointer hover:bg-brand-50/50 border-b border-navy-100 ${baru ? 'border-t-2 border-t-navy-300' : ''} ${ini ? 'bg-brand-50' : m.hariSekolah === 0 ? 'bg-rose-50/60' : m.catatan.length ? 'bg-amber-50/50' : ''}`}>
                   <td className="px-3 py-2 text-center"><span className={`inline-block rounded-lg px-2 py-0.5 font-black text-xs ${ini ? 'bg-brand-500 text-white' : 'bg-navy-900 text-white'}`}>M{m.minggu}</span></td>
-                  <td className="px-3 py-2 font-medium whitespace-nowrap">{julatTarikh(m.mula, m.tamat)}{ini && <span className="ml-2 text-[10px] font-bold text-brand-700 uppercase">minggu ini</span>}</td>
+                  <td className="px-3 py-2 font-medium"><span className="whitespace-nowrap">{julatTarikh(m.mula, m.tamat)}</span>{ini && <span className="ml-2 text-[10px] font-bold text-brand-700 uppercase">minggu ini</span>}{(m.catatan.length > 0 || (baru && m.penggal)) && <div className="sm:hidden text-[11px] font-normal text-navy-500 mt-0.5">{[baru ? m.penggal : null, ...m.catatan].filter(Boolean).join(' · ')}</div>}</td>
                   <td className="px-3 py-2 text-center font-mono">{m.hariSekolah}</td>
-                  <td className="px-3 py-2 text-navy-600 whitespace-nowrap">{baru ? m.penggal ?? '' : ''}</td>
-                  <td className="px-3 py-2 text-xs text-navy-600">{m.catatan.join(' · ')}</td>
+                  <td className="px-3 py-2 text-navy-600 whitespace-nowrap hidden sm:table-cell">{baru ? m.penggal ?? '' : ''}</td>
+                  <td className="px-3 py-2 text-xs text-navy-600 hidden sm:table-cell">{m.catatan.join(' · ')}</td>
                 </tr>
               )
             })}
