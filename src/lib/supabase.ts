@@ -7,7 +7,21 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 export const supabaseAda = Boolean(url && key)
-export const supabase = supabaseAda ? createClient(url!, key!) : null
+/** Cuba semula bila sambungan terputus seketika ("Failed to fetch"). Hanya kaedah idempoten
+ *  (GET/HEAD/DELETE/PATCH) — POST tidak diulang supaya tiada rekod berganda. */
+const tidur = (ms: number) => new Promise((r) => setTimeout(r, ms))
+async function fetchCubaSemula(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const kaedah = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
+  const boleh = ['GET', 'HEAD', 'DELETE', 'PATCH'].includes(kaedah)
+  for (let i = 0; ; i++) {
+    try { return await fetch(input, init) } catch (e) {
+      if (!boleh || i >= 2 || !(e instanceof TypeError)) throw e
+      await tidur(700 * (i + 1))
+    }
+  }
+}
+
+export const supabase = supabaseAda ? createClient(url!, key!, { global: { fetch: fetchCubaSemula } }) : null
 
 function sb() {
   if (!supabase) throw new Error('Supabase belum dikonfigurasi')
@@ -15,7 +29,9 @@ function sb() {
 }
 
 function semak<T>(r: { data: T; error: { message: string } | null }): T {
-  if (r.error) throw new Error(r.error.message)
+  if (r.error) throw new Error(/failed to fetch|networkerror|load failed/i.test(r.error.message)
+    ? 'Sambungan internet terputus seketika — perubahan tidak disimpan. Semak internet dan cuba lagi.'
+    : r.error.message)
   return r.data
 }
 
