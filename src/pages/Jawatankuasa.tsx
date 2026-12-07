@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, Archive, ArchiveRestore, ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronRight, CopyPlus, FileDown, FlaskConical, Lock, MousePointerClick, Pencil, Plus, Search, Sparkles, UserMinus, UserPlus, Users, Wand2, X } from 'lucide-react'
+import { ListOrdered, AlertTriangle, Archive, ArchiveRestore, ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronRight, CopyPlus, FileDown, FlaskConical, Lock, MousePointerClick, Pencil, Plus, Search, Sparkles, UserMinus, UserPlus, Users, Wand2, X } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
 import { PilihGuru } from '../components/PilihGuru'
@@ -14,6 +14,7 @@ import { boleh } from '../lib/kuasa'
 import { STATUS_KUNCI } from '../lib/stor'
 import type { Jawatankuasa as JK } from '../lib/types'
 import { supabase } from '../lib/supabase'
+import { bezaSusunan, susunSlot, susunanBaharu } from '../lib/susunSlot'
 import { dikiraKumpulan, hurai, labelKumpulan, namaKumpulan, type JenisKumpulan } from '../lib/kumpulan'
 
 /** true jika lebar skrin ≥ px. ≥1024: panel guru di kanan; ≥1280: senarai JK di kiri juga. */
@@ -222,7 +223,16 @@ function PanelJK({ jk, slotAktif, pilihSlot, lantik, urus, terkunci, tambahAhli,
   const lipat = nPentadbir >= 3 && !bukaPentadbir
   const papar = lipat ? slot.slice(nPentadbir) : slot
 
-  const tambahSlot = (perananId: string) => ubah((s) => s.simpan('slot', { jawatankuasa_id: jk.id, peranan_id: perananId, label: null, susunan: slot.length + 1 }))
+  const namaPer = (id: string) => peranan.get(id)?.nama ?? ''
+  // Jawatan baharu terus diletak ikut pangkat peranan (cth. Setiausaha di atas AJK), bukan di hujung
+  const tambahSlot = (perananId: string) => ubah(async (s) => {
+    const susunan = susunanBaharu(slot, namaPer, perananId, null)
+    const anjak = slot.filter((x) => x.susunan >= susunan).map((x) => ({ id: x.id, susunan: x.susunan + 1 }))
+    if (anjak.length) await s.simpanBanyak('slot', anjak)
+    await s.simpan('slot', { jawatankuasa_id: jk.id, peranan_id: perananId, label: null, susunan })
+  })
+  const kemasSusunan = bezaSusunan(susunSlot(slot, namaPer))
+  const susunJawatan = () => { if (kemasSusunan.length) void ubah((s) => s.simpanBanyak('slot', kemasSusunan)) }
   // Susun semula: tukar dua kedudukan, kemudian nombor semula 1..n (hanya simpan yang berubah)
   const susunSemula = <T extends { id: string; susunan: number }>(senarai: T[], i: number, arah: -1 | 1) => {
     const x = [...senarai]; const j = i + arah
@@ -254,6 +264,7 @@ function PanelJK({ jk, slotAktif, pilihSlot, lantik, urus, terkunci, tambahAhli,
           {urus && <>
             <button title="Naikkan JK dalam bidang" disabled={iJK <= 0} onClick={() => alihJK(-1)} className="p-1.5 rounded-lg hover:bg-navy-50 text-navy-400 disabled:opacity-30"><ArrowUp size={15} /></button>
             <button title="Turunkan JK dalam bidang" disabled={iJK >= jkBidang.length - 1} onClick={() => alihJK(1)} className="p-1.5 rounded-lg hover:bg-navy-50 text-navy-400 disabled:opacity-30"><ArrowDown size={15} /></button>
+            <button title={kemasSusunan.length ? 'Susun ikut jawatan (Pengerusi → Naib → Ketua/Penyelaras → Setiausaha → … → AJK)' : 'Susunan jawatan sudah teratur'} disabled={!kemasSusunan.length} onClick={susunJawatan} className={`p-1.5 rounded-lg hover:bg-navy-50 disabled:opacity-30 ${kemasSusunan.length ? 'text-amber-600' : 'text-navy-400'}`}><ListOrdered size={15} /></button>
             <button title="Sunting / buang JK" onClick={sunting} className="p-1.5 rounded-lg hover:bg-navy-50 text-navy-400"><Pencil size={15} /></button>
           </>}
           {!lantik && !terkunci && <span title="Di luar bidang anda" className="p-1.5"><Lock size={14} className="text-navy-300" /></span>}
@@ -573,9 +584,8 @@ export function SuntingSlot({ slotId, jkBaru, tutup }: { slotId?: string; jkBaru
       const asas = { peranan_id: perananId, label: label.trim() || null, ...(bhg || sl?.bahagian ? { bahagian: bhg } : {}), ...(kod || sl?.kumpulan ? { kumpulan: kod } : {}) }
       if (sl) await ubah(async (s) => { await s.simpan('slot', { id: sl.id, ...asas }); if (kod && k.pemegangSlot.get(sl.id) && !sl.kumpulan) await s.batal(sl.id) })
       else {
-        // Jawatan baharu: letak selepas jawatan terakhir dalam bahagian yang sama (jika ada), selainnya di hujung
-        const akhirBhg = bhg ? [...slotJK].reverse().find((x) => x.bahagian === bhg) : undefined
-        const susunan = akhirBhg ? akhirBhg.susunan + 1 : (slotJK[slotJK.length - 1]?.susunan ?? 0) + 1
+        // Jawatan baharu: terus di tempat yang betul ikut bahagian & pangkat peranan
+        const susunan = susunanBaharu(slotJK, (id) => d.peranan.find((p) => p.id === id)?.nama ?? '', perananId, bhg, label.trim() || null)
         await ubah(async (s) => {
           const anjak = slotJK.filter((x) => x.susunan >= susunan).map((x) => ({ id: x.id, susunan: x.susunan + 1 }))
           if (anjak.length) await s.simpanBanyak('slot', anjak)

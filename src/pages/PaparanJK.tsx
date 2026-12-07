@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { ListOrdered, Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
 import { BarStatus } from '../components/BarStatus'
@@ -7,6 +7,7 @@ import { PilihGuru } from '../components/PilihGuru'
 import { TambahAhli } from '../components/TambahAhli'
 import { TITIK_STATUS, WARNA_BIDANG, useSahkan } from '../components/ui'
 import { dikiraKumpulan, namaKumpulan } from '../lib/kumpulan'
+import { bezaSusunan, susunSlot } from '../lib/susunSlot'
 import { boleh } from '../lib/kuasa'
 import { STATUS_KUNCI } from '../lib/stor'
 import type { Jawatankuasa as JK } from '../lib/types'
@@ -94,6 +95,7 @@ export default function PaparanJK() {
                       <div className="text-[10px] text-navy-500">{j.kod ? `${j.kod} · ` : ''}{isi}/{baris.length} diisi</div>
                     </div>
                     {lantik && <button title="Tambah ahli" onClick={() => setTambahJK(j.id)} className="p-1 rounded-md text-navy-400 hover:bg-white hover:text-navy-700"><Plus size={14} /></button>}
+                    {urus && (() => { const u = bezaSusunan(susunSlot(baris.map((x) => x.s), (id) => d.peranan.find((p) => p.id === id)?.nama ?? '')); return u.length ? <button title="Susun ikut jawatan (Pengerusi → … → AJK)" onClick={() => void ubah((st) => st.simpanBanyak('slot', u))} className="p-1 rounded-md text-amber-600 hover:bg-white"><ListOrdered size={13} /></button> : null })()}
                     {urus && <button title="Sunting JK" onClick={() => setSuntingJK(j)} className="p-1 rounded-md text-navy-400 hover:bg-white hover:text-navy-700"><Pencil size={13} /></button>}
                   </div>
                   <div className="px-3 py-1.5">

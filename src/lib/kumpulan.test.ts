@@ -48,3 +48,34 @@ describe('ahli kumpulan & bahagian', () => {
     expect(j.ahli.some((a) => a.nama.includes('Semua Guru Kelas'))).toBe(true)
   })
 })
+
+import { pangkat, susunSlot, susunanBaharu } from './susunSlot'
+describe('susun jawatan ikut pangkat', () => {
+  const nama: Record<string, string> = { a: 'AJK', s: 'Setiausaha', p: 'Pengerusi', y: 'Penyelaras', k: 'Ketua Panitia', ps: 'Penolong Setiausaha' }
+  const sl = (id: string, per: string, susunan: number, bahagian: string | null = null) => ({ id, jawatankuasa_id: 'j', peranan_id: per, label: null, susunan, bahagian })
+  it('pangkat', () => { expect(pangkat('Ketua Panitia')).toBeLessThan(pangkat('Setiausaha')); expect(pangkat('Setiausaha')).toBeLessThan(pangkat('Penolong Setiausaha')); expect(pangkat('AJK')).toBe(9) })
+  it('susun: AJK di bawah Setiausaha, bahagian dikekalkan', () => {
+    const x = [sl('1', 'a', 1), sl('2', 's', 2), sl('3', 'a', 3, 'Kebersihan'), sl('4', 'y', 4, 'Kebersihan'), sl('5', 'p', 5)]
+    expect(susunSlot(x, (i) => nama[i]).map((s) => s.id)).toEqual(['5', '2', '1', '4', '3'])
+  })
+  it('jawatan baharu terus di tempat betul', () => {
+    const x = [sl('1', 'p', 1), sl('2', 'a', 2), sl('3', 'a', 3), sl('4', 'y', 4, 'K'), sl('5', 'a', 5, 'K')]
+    expect(susunanBaharu(x, (i) => nama[i], 's', null)).toBe(2)
+    expect(susunanBaharu(x, (i) => nama[i], 'a', null)).toBe(4)
+    expect(susunanBaharu(x, (i) => nama[i], 'a', 'K')).toBe(6)
+    expect(susunanBaharu(x, (i) => nama[i], 'y', 'K')).toBe(5)
+  })
+})
+
+describe('penyelaras ikut konteks', () => {
+  const nama: Record<string, string> = { a: 'AJK', s: 'Setiausaha', p: 'Pengerusi', y: 'Penyelaras' }
+  const sl = (id: string, per: string, susunan: number, label: string | null = null) => ({ id, jawatankuasa_id: 'j', peranan_id: per, label, susunan })
+  it('ada Pengerusi: Penyelaras Bab selepas Setiausaha', () => {
+    const x = [sl('1', 'p', 1), sl('2', 's', 2), sl('3', 'y', 3, 'Penyelaras Bab 1'), sl('4', 'a', 4)]
+    expect(susunSlot(x, (i) => nama[i]).map((s) => s.id)).toEqual(['1', '2', '3', '4'])
+  })
+  it('tiada Pengerusi: Penyelaras (tanpa label) = ketua', () => {
+    const x = [sl('1', 's', 1), sl('2', 'y', 2), sl('3', 'a', 3)]
+    expect(susunSlot(x, (i) => nama[i]).map((s) => s.id)).toEqual(['2', '1', '3'])
+  })
+})
