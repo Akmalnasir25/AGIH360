@@ -541,7 +541,7 @@ const JENIS_KUMPULAN: { v: JenisKumpulan; t: string }[] = [
   { v: 'peranan', t: 'Semua pemegang peranan (cth. Semua Guru Kelas, Semua Penyelaras) — dikira' },
   { v: 'jk', t: 'Semua ahli JK / panitia tertentu — dikira' },
   { v: 'subjek', t: 'Semua guru yang mengajar subjek — dikira' },
-  { v: 'teks', t: 'Teks bebas (cth. Semua PPM) — tidak dikira' },
+  { v: 'teks', t: 'Teks bebas (tulis sendiri, cth. Guru Bertugas) — tidak dikira' },
 ]
 
 /** Cipta / sunting satu jawatan: peranan, keterangan, bahagian dalam JK dan (pilihan) ahli kumpulan. */
@@ -590,8 +590,8 @@ export function SuntingSlot({ slotId, jkBaru, tutup }: { slotId?: string; jkBaru
       <div className="space-y-3">
         <div><label className="label">Peranan</label>
           <select className="input" value={perananId} onChange={(e) => setPerananId(e.target.value)}>{d.peranan.map((p) => <option key={p.id} value={p.id}>{p.nama} (×{p.berat})</option>)}</select></div>
-        <div><label className="label">{kump ? 'Teks dipaparkan (pilihan — lalai ikut jenis kumpulan)' : 'Keterangan (pilihan)'}</label>
-          <input autoFocus className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={kump ? labelKumpulan(d, kod) || 'cth. Semua PPM' : 'cth. Penyelaras Kebersihan'} /></div>
+        {!(kump && jenis === 'teks') && <div><label className="label">{kump ? 'Teks dipaparkan (pilihan — lalai ikut jenis kumpulan)' : 'Keterangan (pilihan)'}</label>
+          <input autoFocus className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={kump ? labelKumpulan(d, kod) || 'cth. Semua PPM' : 'cth. Penyelaras Kebersihan'} /></div>}
         <div><label className="label">Bahagian dalam JK (pilihan)</label>
           <input className="input" list="senarai-bhg" value={bahagian} onChange={(e) => setBahagian(e.target.value)} placeholder="cth. Kebersihan — kosongkan untuk jawatan utama" />
           <datalist id="senarai-bhg">{senaraiBhg.map((b) => <option key={b} value={b} />)}</datalist></div>
@@ -602,6 +602,7 @@ export function SuntingSlot({ slotId, jkBaru, tutup }: { slotId?: string; jkBaru
             {jenis === 'peranan' && <select className="input" value={nilai} onChange={(e) => setNilai(e.target.value)}><option value="">— pilih peranan —</option>{d.peranan.map((p) => <option key={p.id} value={p.id}>Semua {p.nama}</option>)}</select>}
             {jenis === 'jk' && <select className="input" value={nilai} onChange={(e) => setNilai(e.target.value)}><option value="">— pilih JK / panitia —</option>{[...d.bidang].sort((a, b) => a.susunan - b.susunan).map((b) => <optgroup key={b.id} label={b.nama}>{d.jawatankuasa.filter((j) => j.bidang_id === b.id).sort((x, y) => x.susunan - y.susunan).map((j) => <option key={j.id} value={j.id}>{j.nama}</option>)}</optgroup>)}</select>}
             {jenis === 'subjek' && <input className="input" value={nilai} onChange={(e) => setNilai(e.target.value)} placeholder="cth. PJK — padan dengan subjek ajar guru" />}
+            {jenis === 'teks' && <input autoFocus className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Tulis di sini, cth. Guru Bertugas / Semua PPM" />}
             <p className="text-[11px] text-navy-500">{dikiraKumpulan(kod) ? 'Mata jawatan ini ditambah ke beban setiap ahli kumpulan.' : 'Tidak dikira dalam beban sesiapa.'}</p>
           </div>
         )}
