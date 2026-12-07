@@ -126,7 +126,9 @@ export default function PaparanJK() {
                             <button title="Sunting jawatan" onClick={() => setSlotSunting(s.id)} className="p-0.5 text-navy-300 hover:text-navy-700"><Pencil size={11} /></button>
                             <button title="Buang jawatan ini" onClick={async () => {
                               if (await sahkan(`Buang jawatan "${kump ?? label}" daripada ${j.nama}?${g ? `
-${g.nama} akan digugurkan.` : ''}`, { butang: 'Buang' })) await ubah((st) => st.arkib('slot', s.id))
+${g.nama} akan digugurkan.` : ''}
+
+Tersilap? Boleh dipulihkan di Agih Tugas → "Pulihkan dibuang".`, { butang: 'Buang' })) await ubah((st) => st.arkib('slot', s.id))
                             }} className="p-0.5 text-navy-300 hover:text-rose-600"><Trash2 size={11} /></button>
                           </span>}
                         </div>

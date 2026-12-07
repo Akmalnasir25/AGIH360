@@ -100,7 +100,7 @@ export default function Jawatankuasa() {
           {!terkunci && boleh(peranan, 'lantik', null, bidangSaya) && <button onClick={() => setAuto(true)} className="btn-gelap"><Wand2 size={16} /> Auto-agih</button>}
           {!terkunci && !simulasi && stor && <button onClick={mulaSimulasi} className="btn-garis text-violet-700"><FlaskConical size={16} /> Simulasi</button>}
           {!terkunci && !simulasi && boleh(peranan, 'urus_tetapan') && <button onClick={salin} className="btn-garis"><CopyPlus size={16} /> Salin {d.sekolah.tahun_semasa - 1}</button>}
-          {bolehCiptaJK && stor?.mod === 'live' && <button onClick={() => setArkibBuka(true)} className="btn-garis" title="Pulihkan JK yang telah dibuang"><ArchiveRestore size={16} /> JK dibuang</button>}
+          {bolehCiptaJK && stor?.mod === 'live' && <button onClick={() => setArkibBuka(true)} className="btn-garis" title="Pulihkan jawatan atau JK yang telah dibuang"><ArchiveRestore size={16} /> Pulihkan dibuang</button>}
           {bolehCiptaJK && <button onClick={() => setSuntingJK({ bidang_id: bidang !== 'semua' ? bidang : bidangSaya ?? d.bidang[0]?.id, tahap_id: d.tahap[1]?.id, tempoh_id: d.tempoh[0]?.id, wajib: false, nama: '' })} className="btn-utama"><Plus size={16} /> Jawatankuasa</button>}
         </>} />
 
@@ -612,33 +612,68 @@ export function SuntingSlot({ slotId, jkBaru, tutup }: { slotId?: string; jkBaru
   )
 }
 
-/** Senarai JK yang telah dibuang (diarkib) — boleh dipulihkan bersama jawatannya. */
+type SlotArkib = { id: string; jk_id: string; jk_nama: string; bidang_id: string; peranan: string | null; label: string | null; bahagian: string | null; guru: string | null; diarkib_pada: string | null }
+
+/** Jawatan & JK yang telah dibuang (diarkib) — boleh dipulihkan bersama guru yang memegangnya. */
 function ArkibJK({ tutup }: { tutup: () => void }) {
   const { k, ubah } = useAplikasi()
+  const [tab, setTab] = useState<'slot' | 'jk'>('slot')
   const [senarai, setSenarai] = useState<{ id: string; nama: string; bidang_id: string; bil_slot: number }[] | null>(null)
+  const [slot, setSlot] = useState<SlotArkib[] | null>(null)
   const [ralat, setRalat] = useState<string | null>(null)
+  const [cari, setCari] = useState('')
+  const [sibuk, setSibuk] = useState<string | null>(null)
   const id = k?.data.sekolah.id
   useEffect(() => {
     if (!supabase || !id) return
     void supabase.rpc('senarai_jk_arkib', { p_school: id }).then((r) => { if (r.error) setRalat(r.error.message); else setSenarai(r.data ?? []) })
+    void supabase.rpc('senarai_slot_arkib', { p_school: id }).then((r) => {
+      if (r.error) { setSlot([]); setRalat(/senarai_slot_arkib/.test(r.error.message) ? 'Fungsi pulih jawatan belum dipasang (SQL 015 perlu dijalankan di Supabase).' : r.error.message) }
+      else setSlot(r.data ?? [])
+    })
   }, [id])
   if (!k) return null
-  const pulih = async (jkId: string) => {
-    setRalat(null)
-    try {
-      await ubah(async () => { const r = await supabase!.rpc('pulih_jk', { p_jk: jkId }); if (r.error) throw new Error(r.error.message) })
-      setSenarai((x) => (x ?? []).filter((j) => j.id !== jkId))
-    } catch (e) { setRalat((e as Error).message) }
+  const jalan = async (kunci: string, fn: () => Promise<void>) => {
+    setRalat(null); setSibuk(kunci)
+    try { await ubah(fn) } catch (e) { setRalat((e as Error).message) } finally { setSibuk(null) }
   }
+  const pulihJK = (jkId: string) => jalan(jkId, async () => { const r = await supabase!.rpc('pulih_jk', { p_jk: jkId }); if (r.error) throw new Error(r.error.message); setSenarai((x) => (x ?? []).filter((j) => j.id !== jkId)) })
+  const pulihSlot = (sid: string) => jalan(sid, async () => { const r = await supabase!.rpc('pulih_slot', { p_slot: sid }); if (r.error) throw new Error(r.error.message); setSlot((x) => (x ?? []).filter((s) => s.id !== sid)) })
+  const q = cari.trim().toLowerCase()
+  const slotTapis = (slot ?? []).filter((s) => !q || `${s.jk_nama} ${s.label ?? ''} ${s.peranan ?? ''} ${s.guru ?? ''} ${s.bahagian ?? ''}`.toLowerCase().includes(q))
+  const masa = (t: string | null) => t ? new Date(t).toLocaleString('ms-MY', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'lama'
   return (
-    <Modal buka tutup={tutup} tajuk="Jawatankuasa yang telah dibuang" sub="Pulihkan JK berserta jawatannya. Lantikan guru tahun semasa yang digugurkan semasa JK dibuang perlu dilantik semula." lebar="max-w-xl">
+    <Modal buka tutup={tutup} tajuk="Jawatan & JK yang telah dibuang" sub="Pulihkan jawatan atau JK yang terbuang. Guru yang memegangnya dilantik semula secara automatik (bagi yang dibuang selepas ciri ini dipasang)." lebar="max-w-2xl">
+      <div className="flex gap-1 mb-3 rounded-xl bg-navy-50 p-1 w-fit">
+        <button onClick={() => setTab('slot')} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === 'slot' ? 'bg-white shadow text-navy-900' : 'text-navy-500'}`}>Jawatan ({slot?.length ?? '…'})</button>
+        <button onClick={() => setTab('jk')} className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === 'jk' ? 'bg-white shadow text-navy-900' : 'text-navy-500'}`}>Jawatankuasa ({senarai?.length ?? '…'})</button>
+      </div>
       {ralat && <p className="text-sm text-rose-600 mb-2">{ralat}</p>}
-      {senarai === null ? <p className="text-sm text-navy-400">Memuatkan…</p> : senarai.length === 0 ? <p className="text-sm text-navy-400">Tiada JK yang dibuang.</p> : (
-        <div className="divide-y divide-navy-100">
+      {tab === 'slot' ? (
+        slot === null ? <p className="text-sm text-navy-400">Memuatkan…</p> : (
+          <>
+            {slot.length > 6 && <input className="input mb-2" placeholder="Cari JK, jawatan atau nama guru…" value={cari} onChange={(e) => setCari(e.target.value)} />}
+            {slotTapis.length === 0 ? <p className="text-sm text-navy-400">Tiada jawatan yang dibuang.</p> : (
+              <div className="divide-y divide-navy-100 max-h-[55vh] overflow-y-auto">
+                {slotTapis.map((s) => (
+                  <div key={s.id} className="flex items-center gap-3 py-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-sm">{s.label || s.peranan}{s.bahagian ? <span className="text-navy-400 font-normal"> · {s.bahagian}</span> : null}</div>
+                      <div className="text-[11px] text-navy-500">{s.jk_nama} · {s.guru ? <b className="text-navy-700">{s.guru}</b> : 'kosong'} · dibuang {masa(s.diarkib_pada)}</div>
+                    </div>
+                    <button disabled={!!sibuk} onClick={() => pulihSlot(s.id)} className="btn-garis py-1.5 text-xs shrink-0"><ArchiveRestore size={14} /> {sibuk === s.id ? 'Memulihkan…' : 'Pulihkan'}</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )
+      ) : senarai === null ? <p className="text-sm text-navy-400">Memuatkan…</p> : senarai.length === 0 ? <p className="text-sm text-navy-400">Tiada JK yang dibuang.</p> : (
+        <div className="divide-y divide-navy-100 max-h-[55vh] overflow-y-auto">
           {senarai.map((j) => (
             <div key={j.id} className="flex items-center gap-3 py-2">
               <div className="flex-1 min-w-0"><div className="font-semibold text-sm">{j.nama}</div><div className="text-[11px] text-navy-500">{k.data.bidang.find((b) => b.id === j.bidang_id)?.nama} · {j.bil_slot} jawatan</div></div>
-              <button onClick={() => pulih(j.id)} className="btn-garis py-1.5 text-xs"><ArchiveRestore size={14} /> Pulihkan</button>
+              <button disabled={!!sibuk} onClick={() => pulihJK(j.id)} className="btn-garis py-1.5 text-xs shrink-0"><ArchiveRestore size={14} /> {sibuk === j.id ? 'Memulihkan…' : 'Pulihkan'}</button>
             </div>
           ))}
         </div>
