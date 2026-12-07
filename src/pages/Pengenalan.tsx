@@ -84,7 +84,7 @@ function SuntingSeksyen({ x, tutup }: { x: Partial<SeksyenBuku>; tutup: () => vo
     if (!f.tajuk?.trim()) { setRalat('Tajuk diperlukan.'); return }
     setSibuk(true)
     try {
-      await ubah((s) => s.simpan('buku_seksyen', { id: f.id, tajuk: f.tajuk!.trim(), isi: f.isi?.trim() || null, imej: f.imej ?? null, susunan: f.susunan ?? 1, bidang_id: f.bab === 'am' ? null : f.bidang_id ?? null, bab: f.bab === 'am' ? 'am' : null }))
+      await ubah((s) => s.simpan('buku_seksyen', { id: f.id, tajuk: f.tajuk!.trim(), isi: f.isi?.trim() || null, imej: f.imej ?? null, susunan: f.susunan ?? 1, bidang_id: f.bab === 'am' ? null : f.bidang_id ?? null, ...(f.bab !== undefined ? { bab: f.bab === 'am' ? 'am' : null } : {}) }))
       tutup()
     } catch (e) { setRalat((e as Error).message) } finally { setSibuk(false) }
   }
@@ -94,7 +94,7 @@ function SuntingSeksyen({ x, tutup }: { x: Partial<SeksyenBuku>; tutup: () => vo
         <div className="grid sm:grid-cols-[1fr_240px] gap-3">
           <div><label className="label">Tajuk</label><input autoFocus className="input" value={f.tajuk ?? ''} onChange={(e) => setF({ ...f, tajuk: e.target.value })} placeholder="cth. Sejarah Sekolah" /></div>
           <div><label className="label">Letak dalam bab</label>
-            <select className="input" value={f.bab === 'am' ? '__am' : f.bidang_id ?? ''} onChange={(e) => setF({ ...f, bidang_id: e.target.value && e.target.value !== '__am' ? e.target.value : null, bab: e.target.value === '__am' ? 'am' : null })}>
+            <select className="input" value={f.bab === 'am' ? '__am' : f.bidang_id ?? ''} onChange={(e) => setF({ ...f, bidang_id: e.target.value && e.target.value !== '__am' ? e.target.value : null, bab: e.target.value === '__am' ? 'am' : f.bab ? null : f.bab })}>
               <option value="">Bab 1: Pengenalan</option>
               {bidang.map((b, i) => <option key={b.id} value={b.id}>Bab {i + 2}: {tajukBab(b.nama)}</option>)}
               <option value="__am">Bab {bidang.length + 2}: Maklumat Am</option>

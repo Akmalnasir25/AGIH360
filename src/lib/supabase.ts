@@ -49,6 +49,12 @@ async function semuaBaris<T>(bina: () => { range: (a: number, b: number) => Prom
   }
 }
 
+/** Cuba pertanyaan dengan lajur baharu; jika lajur belum wujud (migration belum dijalankan, 42703) → guna lajur lama. */
+async function lajurSandaran<R extends { error: { message: string; code?: string } | null }>(baru: () => PromiseLike<R>, lama: () => PromiseLike<R>): Promise<R> {
+  const r = await baru()
+  return r.error && (r.error.code === '42703' || /does not exist/i.test(r.error.message)) ? lama() : r
+}
+
 export class StorSupabase implements Stor {
   mod = 'live' as const
   private schoolId: string
@@ -70,13 +76,17 @@ export class StorSupabase implements Stor {
       c.from('bidang').select('id,nama,warna,susunan').eq('school_id', id).order('susunan'),
       c.from('guru').select('id,nama,emel,telefon,gred_id,masa_seminggu,kelas_peperiksaan,status,dikecualikan,tag,kepakaran').eq('school_id', id).order('nama'),
       semuaBaris(() => c.from('jawatankuasa').select('id,bidang_id,kod,nama,tahap_id,tempoh_id,wajib,catatan,susunan,bidang_tugas').eq('school_id', id).eq('diarkib', false).order('susunan').order('id')),
-      semuaBaris(() => c.from('slot').select('id,jawatankuasa_id,peranan_id,label,susunan,bahagian,kumpulan').eq('school_id', id).eq('diarkib', false).order('susunan').order('id')),
+      lajurSandaran(
+        () => semuaBaris(() => c.from('slot').select('id,jawatankuasa_id,peranan_id,label,susunan,bahagian,kumpulan').eq('school_id', id).eq('diarkib', false).order('susunan').order('id')),
+        () => semuaBaris(() => c.from('slot').select('id,jawatankuasa_id,peranan_id,label,susunan').eq('school_id', id).eq('diarkib', false).order('susunan').order('id'))),
       semuaBaris(() => c.from('lantikan').select('id,tahun,slot_id,guru_id,jk_nama,peranan_nama,bidang_nama').eq('school_id', id).gte('tahun', tahun - TAHUN_SEJARAH).lte('tahun', tahun).order('id')),
       c.from('tugas_luar').select('id,guru_id,tahun,jenis,keterangan,nilai').eq('school_id', id).gte('tahun', tahun - TAHUN_SEJARAH),
       c.from('kelulusan').select('status,catatan,dikemaskini').eq('school_id', id).eq('tahun', tahun).maybeSingle(),
       c.from('log_audit').select('id,masa,pengguna,tindakan,butiran').eq('school_id', id).order('masa', { ascending: false }).limit(200),
       c.from('maklum_balas').select('id,guru_id,tahun,mesej,status,balasan,dicipta').eq('school_id', id).order('dicipta', { ascending: false }),
-      c.from('buku_seksyen').select('id,tajuk,isi,imej,susunan,bidang_id,bab').eq('school_id', id).order('susunan'),
+      lajurSandaran(
+        () => c.from('buku_seksyen').select('id,tajuk,isi,imej,susunan,bidang_id,bab').eq('school_id', id).order('susunan'),
+        () => c.from('buku_seksyen').select('id,tajuk,isi,imej,susunan,bidang_id').eq('school_id', id).order('susunan')),
       semuaBaris(() => c.from('takwim').select('id,tahun,tarikh,tarikh_tamat,bidang_id,aktiviti,susunan').eq('school_id', id).eq('tahun', tahun).order('tarikh').order('id')),
       c.from('takwim_kalendar').select('id,tahun,tarikh_mula,tarikh_tamat,nama,jenis').eq('school_id', id).eq('tahun', tahun).order('tarikh_mula'),
     ])

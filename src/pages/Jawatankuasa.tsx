@@ -569,7 +569,8 @@ export function SuntingSlot({ slotId, jkBaru, tutup }: { slotId?: string; jkBaru
     setSibuk(true)
     try {
       const bhg = bahagian.trim() || null
-      const asas = { peranan_id: perananId, label: label.trim() || null, bahagian: bhg, kumpulan: kod }
+      // Lajur baharu hanya dihantar bila digunakan (selamat walaupun migration 014 belum dijalankan)
+      const asas = { peranan_id: perananId, label: label.trim() || null, ...(bhg || sl?.bahagian ? { bahagian: bhg } : {}), ...(kod || sl?.kumpulan ? { kumpulan: kod } : {}) }
       if (sl) await ubah(async (s) => { await s.simpan('slot', { id: sl.id, ...asas }); if (kod && k.pemegangSlot.get(sl.id) && !sl.kumpulan) await s.batal(sl.id) })
       else {
         // Jawatan baharu: letak selepas jawatan terakhir dalam bahagian yang sama (jika ada), selainnya di hujung
