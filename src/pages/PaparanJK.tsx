@@ -7,7 +7,7 @@ import { PilihGuru } from '../components/PilihGuru'
 import { TambahAhli } from '../components/TambahAhli'
 import { TITIK_STATUS, WARNA_BIDANG, useSahkan } from '../components/ui'
 import { dikiraKumpulan, namaKumpulan } from '../lib/kumpulan'
-import { bezaSusunan, susunSlot } from '../lib/susunSlot'
+import { bezaSusunan, susunSlot, susunanBaharu } from '../lib/susunSlot'
 import { boleh } from '../lib/kuasa'
 import { STATUS_KUNCI } from '../lib/stor'
 import type { Jawatankuasa as JK } from '../lib/types'
@@ -53,6 +53,15 @@ export default function PaparanJK() {
   const bolehLantik = (bid: string) => !terkunci && boleh(peranan, 'lantik', bid, bidangSaya)
   const bolehUrus = (bid: string) => !terkunci && boleh(peranan, 'urus_jk', bid, bidangSaya)
   const q = cari.trim().toLowerCase()
+  const idAJK = d.peranan.find((p) => /^ajk$/i.test(p.nama))?.id
+  const namaPer = (id: string) => d.peranan.find((p) => p.id === id)?.nama ?? ''
+  /** Tambah slot AJK kosong terus dalam satu bahagian JK, di tempat yang betul. */
+  const tambahAJK = (jkId: string, slot: import('../lib/types').Slot[], bahagian: string) => idAJK && ubah(async (st) => {
+    const susunan = susunanBaharu(slot, namaPer, idAJK, bahagian)
+    const anjak = slot.filter((x) => x.susunan >= susunan).map((x) => ({ id: x.id, susunan: x.susunan + 1 }))
+    if (anjak.length) await st.simpanBanyak('slot', anjak)
+    await st.simpan('slot', { jawatankuasa_id: jkId, peranan_id: idAJK, label: null, susunan, bahagian })
+  })
   const jumlahJK = kumpulan.reduce((a, x) => a + x.jk.length, 0)
 
   return (
@@ -105,7 +114,10 @@ export default function PaparanJK() {
                       const bil = k.ahliKumpulan.get(s.id)?.length
                       return (
                         <div key={s.id}>
-                          {tajukBhg && <div className={`mt-1.5 mb-0.5 text-[10px] font-black uppercase tracking-wider ${w.teks}`}>{tajukBhg}</div>}
+                          {tajukBhg && <div className={`mt-1.5 mb-0.5 text-[10px] font-black uppercase tracking-wider flex items-center gap-2 ${w.teks}`}>
+                            <span className="flex-1">{tajukBhg}</span>
+                            {urus && <button title={`Tambah AJK dalam ${tajukBhg}`} onClick={() => void tambahAJK(j.id, baris.map((x) => x.s), tajukBhg)} className="normal-case tracking-normal font-semibold text-[10px] rounded border border-current/30 px-1.5 hover:bg-white flex items-center gap-0.5"><Plus size={11} /> AJK</button>}
+                          </div>}
                         <div className={`group flex items-start gap-2 py-[3px] text-[12px] ${s.bahagian ? 'pl-2 border-l-2 border-navy-100' : ''} ${padan ? 'bg-amber-100 -mx-1.5 px-1.5 rounded' : ''}`}>
                           <span className="w-[38%] shrink-0 text-[11px] text-navy-500 leading-snug pt-px">{label}</span>
                           {kump ? (

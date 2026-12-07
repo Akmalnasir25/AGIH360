@@ -225,12 +225,13 @@ function PanelJK({ jk, slotAktif, pilihSlot, lantik, urus, terkunci, tambahAhli,
 
   const namaPer = (id: string) => peranan.get(id)?.nama ?? ''
   // Jawatan baharu terus diletak ikut pangkat peranan (cth. Setiausaha di atas AJK), bukan di hujung
-  const tambahSlot = (perananId: string) => ubah(async (s) => {
-    const susunan = susunanBaharu(slot, namaPer, perananId, null)
+  const tambahSlot = (perananId: string, bahagian: string | null = null) => ubah(async (s) => {
+    const susunan = susunanBaharu(slot, namaPer, perananId, bahagian)
     const anjak = slot.filter((x) => x.susunan >= susunan).map((x) => ({ id: x.id, susunan: x.susunan + 1 }))
     if (anjak.length) await s.simpanBanyak('slot', anjak)
-    await s.simpan('slot', { jawatankuasa_id: jk.id, peranan_id: perananId, label: null, susunan })
+    await s.simpan('slot', { jawatankuasa_id: jk.id, peranan_id: perananId, label: null, susunan, ...(bahagian ? { bahagian } : {}) })
   })
+  const idAJK = d.peranan.find((p) => /^ajk$/i.test(p.nama))?.id
   const kemasSusunan = bezaSusunan(susunSlot(slot, namaPer))
   const susunJawatan = () => { if (kemasSusunan.length) void ubah((s) => s.simpanBanyak('slot', kemasSusunan)) }
   // Susun semula: tukar dua kedudukan, kemudian nombor semula 1..n (hanya simpan yang berubah)
@@ -299,7 +300,10 @@ function PanelJK({ jk, slotAktif, pilihSlot, lantik, urus, terkunci, tambahAhli,
           const bil = k.ahliKumpulan.get(s.id)?.length ?? 0
           return (
             <Fragment key={s.id}>
-            {tajukBhg && <div className={`px-4 pt-3 pb-1.5 text-[11px] font-black uppercase tracking-wider ${w.teks} ${w.bg}`}>{tajukBhg}</div>}
+            {tajukBhg && <div className={`px-4 pt-3 pb-1.5 text-[11px] font-black uppercase tracking-wider flex items-center gap-2 ${w.teks} ${w.bg}`}>
+              <span className="flex-1">{tajukBhg}</span>
+              {urus && idAJK && <button title={`Tambah AJK dalam ${tajukBhg}`} onClick={(e) => { e.stopPropagation(); void tambahSlot(idAJK, tajukBhg) }} className="normal-case tracking-normal font-semibold text-[11px] rounded-md border border-current/30 bg-white/70 px-2 py-0.5 hover:bg-white flex items-center gap-1"><Plus size={12} /> AJK</button>}
+            </div>}
             <div onClick={() => klik && pilihSlot(s.id)}
               className={`group flex items-center gap-3 px-4 py-2.5 transition ${s.bahagian ? 'pl-7' : ''} ${klik ? 'cursor-pointer' : ''} ${aktif ? 'bg-brand-50 ring-2 ring-inset ring-brand-400' : klik ? 'hover:bg-navy-50/60' : ''}`}>
               <div className="flex-1 min-w-0">
