@@ -1,4 +1,5 @@
 import type { DataSekolah, Slot, Tetapan } from './types'
+import { PEMEGANG_KUMPULAN, ahliKumpulan } from './kumpulan'
 
 /**
  * Enjin Indeks Beban AGIH360
@@ -111,6 +112,8 @@ export interface Konteks {
   pemegangSlot: Map<string, string>     // slot_id → guru_id (tahun semasa)
   /** Tugas luar tahun semasa: relief (masa seminggu) & mata lain, ikut guru */
   luarGuru: Map<string, { relief: number; mata: number }>
+  /** Slot ahli kumpulan yang dikira → guru ahli (lihat lib/kumpulan.ts) */
+  ahliKumpulan: Map<string, string[]>
 }
 
 export function skorUntukSlot(d: DataSekolah, s: Slot): number {
@@ -123,7 +126,6 @@ export function skorUntukSlot(d: DataSekolah, s: Slot): number {
 }
 
 export function binaKonteks(d: DataSekolah): Konteks {
-  const skorSlot = new Map(d.slot.map((s) => [s.id, skorUntukSlot(d, s)]))
   const tahun = d.sekolah.tahun_semasa
   const luarGuru = new Map<string, { relief: number; mata: number }>()
   for (const t of d.tugasLuar ?? []) {
@@ -136,17 +138,29 @@ export function binaKonteks(d: DataSekolah): Konteks {
   const jumlahLuar = [...luarGuru.entries()]
     .filter(([gid]) => d.guru.find((g) => g.id === gid)?.status !== 'bertukar')
     .reduce((a, [, x]) => a + x.mata, 0)
-  // Sasaran purata mengambil kira semua slot + semua mata tugas luar
-  const jumlahSkorSlot = [...skorSlot.values()].reduce((a, b) => a + b, 0) + jumlahLuar
   const lantikanGuru = new Map<string, string[]>()
   const pemegangSlot = new Map<string, string>()
+  const slotKumpulan = new Set(d.slot.filter((s) => s.kumpulan).map((s) => s.id))
+  const tambah = (gid: string, sid: string) => { const arr = lantikanGuru.get(gid) ?? []; arr.push(sid); lantikanGuru.set(gid, arr) }
   for (const l of d.lantikan) {
-    if (l.tahun !== tahun) continue
+    if (l.tahun !== tahun || slotKumpulan.has(l.slot_id)) continue
     pemegangSlot.set(l.slot_id, l.guru_id)
-    const arr = lantikanGuru.get(l.guru_id) ?? []
-    arr.push(l.slot_id)
-    lantikanGuru.set(l.guru_id, arr)
+    tambah(l.guru_id, l.slot_id)
   }
+  // Slot ahli kumpulan: tiada pemegang individu; yang dikira → mata ditambah kepada setiap ahli
+  const ahli = new Map<string, string[]>()
+  const skorSlot = new Map<string, number>()
+  let jumlahSlot = 0
+  for (const s of d.slot) {
+    const sk = skorUntukSlot(d, s)
+    if (!s.kumpulan) { skorSlot.set(s.id, sk); jumlahSlot += sk; continue }
+    const a = ahliKumpulan(d, s, pemegangSlot)
+    skorSlot.set(s.id, a ? sk : 0)
+    if (a) { ahli.set(s.id, a); jumlahSlot += sk * a.length; for (const g of a) tambah(g, s.id) }
+  }
+  for (const s of slotKumpulan) pemegangSlot.set(s, PEMEGANG_KUMPULAN)
+  // Sasaran purata mengambil kira semua slot + semua mata tugas luar
+  const jumlahSkorSlot = jumlahSlot + jumlahLuar
   const gredF = new Map(d.gred.map((g) => [g.id, g.faktor]))
   const baris: BarisIndeks[] = d.guru
     .filter((g) => g.status !== 'bertukar')
@@ -161,7 +175,7 @@ export function binaKonteks(d: DataSekolah): Konteks {
     }))
   const ringkasan = ringkas(baris, d.tetapan, jumlahSkorSlot)
   const hasil = new Map(baris.map((b) => [b.id, kiraSatu(b, d.tetapan, ringkasan)]))
-  return { data: d, skorSlot, jumlahSkorSlot, baris, ringkasan, hasil, lantikanGuru, pemegangSlot, luarGuru }
+  return { data: d, skorSlot, jumlahSkorSlot, baris, ringkasan, hasil, lantikanGuru, pemegangSlot, luarGuru, ahliKumpulan: ahli }
 }
 
 /** Indeks guru jika dilantik ke slot tambahan (penyebut kekal — pratonton tepat). */

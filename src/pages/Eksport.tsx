@@ -125,7 +125,9 @@ export default function Eksport() {
                     <div className="font-bold mb-1.5">{j.no}&nbsp;&nbsp;{j.nama}{j.kod && <span className="font-normal text-gray-500">&nbsp;&nbsp;({j.kod})</span>}</div>
                     <table className="w-full border-collapse">
                       <tbody>
-                        {j.ahli.map((a, i) => (
+                        {j.ahli.map((a, i) => a.tajuk ? (
+                          <tr key={i}><td colSpan={2} className="border border-gray-400 bg-[#DCE6F2] [print-color-adjust:exact] font-bold uppercase text-[0.9em] px-2 py-1">{a.jawatan}</td></tr>
+                        ) : (
                           <tr key={i}>
                             <td className="border border-gray-400 bg-[#EEF2F7] [print-color-adjust:exact] font-semibold px-2 py-1 w-[31%] align-top">{a.jawatan}</td>
                             <td className="border border-gray-400 px-2 py-1">

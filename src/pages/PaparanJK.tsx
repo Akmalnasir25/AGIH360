@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Plus, Search, UserPlus, X } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2, UserPlus, Users, X } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
 import { BarStatus } from '../components/BarStatus'
 import { PilihGuru } from '../components/PilihGuru'
 import { TambahAhli } from '../components/TambahAhli'
-import { TITIK_STATUS, WARNA_BIDANG } from '../components/ui'
+import { TITIK_STATUS, WARNA_BIDANG, useSahkan } from '../components/ui'
+import { dikiraKumpulan, namaKumpulan } from '../lib/kumpulan'
 import { boleh } from '../lib/kuasa'
 import { STATUS_KUNCI } from '../lib/stor'
 import type { Jawatankuasa as JK } from '../lib/types'
@@ -13,7 +14,8 @@ import { BtnBidang, SuntingJK, SuntingSlot } from './Jawatankuasa'
 
 /** Paparan menyeluruh: semua JK & AJK ikut bahagian — klik untuk ubah terus. */
 export default function PaparanJK() {
-  const { k, peranan, bidangSaya } = useAplikasi()
+  const { k, peranan, bidangSaya, ubah } = useAplikasi()
+  const [elSahkan, sahkan] = useSahkan()
   const [bidang, setBidang] = useState('semua')
   const [cari, setCari] = useState('')
   const [kosong, setKosong] = useState(false)
@@ -35,9 +37,10 @@ export default function PaparanJK() {
         jk: d.jawatankuasa.filter((j) => j.bidang_id === b.id).sort((x, y) => x.susunan - y.susunan).map((j) => {
           const baris = d.slot.filter((s) => s.jawatankuasa_id === j.id).sort((x, y) => x.susunan - y.susunan).map((s) => {
             const g = guru.get(k.pemegangSlot.get(s.id) ?? '')
-            return { s, label: s.label || peranan.get(s.peranan_id) || '', g, h: g ? k.hasil.get(g.id) : undefined }
+            const kump = s.kumpulan ? namaKumpulan(d, s) : null
+            return { s, label: kump ? peranan.get(s.peranan_id) || 'AJK' : s.label || peranan.get(s.peranan_id) || '', g, h: g ? k.hasil.get(g.id) : undefined, kump }
           })
-          return { j, baris, isi: baris.filter((x) => x.g).length }
+          return { j, baris, isi: baris.filter((x) => x.g || x.kump).length }
         }).filter((x) => !kosong || x.isi < x.baris.length)
           .filter((x) => !q || x.j.nama.toLowerCase().includes(q) || x.baris.some((r) => r.g?.nama.toLowerCase().includes(q))),
       })).filter((x) => x.jk.length)
@@ -94,12 +97,21 @@ export default function PaparanJK() {
                     {urus && <button title="Sunting JK" onClick={() => setSuntingJK(j)} className="p-1 rounded-md text-navy-400 hover:bg-white hover:text-navy-700"><Pencil size={13} /></button>}
                   </div>
                   <div className="px-3 py-1.5">
-                    {baris.map(({ s, label, g, h }) => {
+                    {baris.map(({ s, label, g, h, kump }, i) => {
                       const padan = q && g?.nama.toLowerCase().includes(q)
+                      const tajukBhg = s.bahagian && s.bahagian !== baris[i - 1]?.s.bahagian ? s.bahagian : null
+                      const bil = k.ahliKumpulan.get(s.id)?.length
                       return (
-                        <div key={s.id} className={`group flex items-start gap-2 py-[3px] text-[12px] ${padan ? 'bg-amber-100 -mx-1.5 px-1.5 rounded' : ''}`}>
+                        <div key={s.id}>
+                          {tajukBhg && <div className={`mt-1.5 mb-0.5 text-[10px] font-black uppercase tracking-wider ${w.teks}`}>{tajukBhg}</div>}
+                        <div className={`group flex items-start gap-2 py-[3px] text-[12px] ${s.bahagian ? 'pl-2 border-l-2 border-navy-100' : ''} ${padan ? 'bg-amber-100 -mx-1.5 px-1.5 rounded' : ''}`}>
                           <span className="w-[38%] shrink-0 text-[11px] text-navy-500 leading-snug pt-px">{label}</span>
-                          {g ? (
+                          {kump ? (
+                            <span className="flex-1 min-w-0 leading-snug flex items-start gap-1.5 text-navy-700" title={dikiraKumpulan(s.kumpulan) ? `Dikira dalam beban ${bil ?? 0} guru` : 'Tidak dikira dalam beban'}>
+                              <Users size={12} className="mt-[3px] shrink-0 text-sky-600" /><span className="font-medium italic">{kump}</span>
+                              <span className="text-[10px] text-navy-400 shrink-0">{dikiraKumpulan(s.kumpulan) ? `${bil ?? 0} guru` : 'tidak dikira'}</span>
+                            </span>
+                          ) : g ? (
                             <button disabled={!lantik} onClick={() => setSlotPilih(s.id)} title={lantik ? 'Klik untuk tukar guru' : g.nama}
                               className="flex-1 min-w-0 text-left leading-snug flex items-start gap-1.5 enabled:hover:text-brand-700">
                               {h && <span className={`mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full ${TITIK_STATUS[h.status]}`} />}
@@ -110,7 +122,14 @@ export default function PaparanJK() {
                               <UserPlus size={12} /> kosong — klik untuk isi
                             </button>
                           )}
-                          {urus && <button title="Sunting jawatan" onClick={() => setSlotSunting(s.id)} className="opacity-0 group-hover:opacity-100 p-0.5 text-navy-300 hover:text-navy-700"><Pencil size={11} /></button>}
+                          {urus && <span className="flex shrink-0 opacity-60 group-hover:opacity-100">
+                            <button title="Sunting jawatan" onClick={() => setSlotSunting(s.id)} className="p-0.5 text-navy-300 hover:text-navy-700"><Pencil size={11} /></button>
+                            <button title="Buang jawatan ini" onClick={async () => {
+                              if (await sahkan(`Buang jawatan "${kump ?? label}" daripada ${j.nama}?${g ? `
+${g.nama} akan digugurkan.` : ''}`, { butang: 'Buang' })) await ubah((st) => st.arkib('slot', s.id))
+                            }} className="p-0.5 text-navy-300 hover:text-rose-600"><Trash2 size={11} /></button>
+                          </span>}
+                        </div>
                         </div>
                       )
                     })}
@@ -127,6 +146,7 @@ export default function PaparanJK() {
       {slotSunting && <SuntingSlot slotId={slotSunting} tutup={() => setSlotSunting(null)} />}
       {tambahJK && <TambahAhli jkId={tambahJK} tutup={() => setTambahJK(null)} />}
       {suntingJK && <SuntingJK jk={suntingJK} tutup={() => setSuntingJK(null)} />}
+      {elSahkan}
     </div>
   )
 }

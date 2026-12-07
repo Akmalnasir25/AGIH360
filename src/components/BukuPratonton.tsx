@@ -3,7 +3,7 @@ import type { Konteks } from '../lib/indeks'
 import type { Sekolah, SeksyenBuku } from '../lib/types'
 import { binaCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
 import { hex, paletIkut, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
-import { senaraiGuruBuku, type KumpulanGuruBuku } from '../lib/buku'
+import { senaraiGuruBuku, tajukBab, type KumpulanGuruBuku } from '../lib/buku'
 import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
 import type { DataSekolah } from '../lib/types'
 
@@ -24,11 +24,13 @@ export function asingSeksyen(seksyen: SeksyenBuku[], data: { id: string }[]) {
   const ada = new Set(data.map((b) => b.id))
   const ikut = new Map<string, SeksyenBuku[]>()
   const a: SeksyenBuku[] = []
+  const am: SeksyenBuku[] = []
   for (const x of seksyen) {
-    if (x.bidang_id && ada.has(x.bidang_id)) ikut.set(x.bidang_id, [...(ikut.get(x.bidang_id) ?? []), x])
+    if (x.bab === 'am') am.push(x)
+    else if (x.bidang_id && ada.has(x.bidang_id)) ikut.set(x.bidang_id, [...(ikut.get(x.bidang_id) ?? []), x])
     else a.push(x)
   }
-  return { a, ikut }
+  return { a, ikut, am }
 }
 
 export interface BahagianBuku { huruf: string; tajuk: string; warna: string; item: { kod: string; teks: string }[] }
@@ -36,19 +38,14 @@ export interface BahagianBuku { huruf: string; tajuk: string; warna: string; ite
 /** Susun bahagian buku: A = Pengenalan & Maklumat Sekolah (seksyen + carta + senarai guru), kemudian setiap bidang. */
 export function binaBahagian(seksyen: SeksyenBuku[], data: BidangEksport[], p: Palet, denganSenarai = true, takwim: { tahun: number } | null = null): BahagianBuku[] {
   const out: BahagianBuku[] = []
-  const huruf = (i: number) => String.fromCharCode(65 + i)
-  const { a: sA, ikut } = asingSeksyen(seksyen, data)
-  const a = [...sA.map((x) => x.tajuk), 'Carta Organisasi', ...(denganSenarai ? ['Senarai Guru & Staf'] : [])]
-  out.push({ huruf: 'A', tajuk: 'Pengenalan & Maklumat Sekolah', warna: warnaBahagian(p, 0), item: a.map((t, i) => ({ kod: `A${i + 1}`, teks: t })) })
-  data.forEach((b) => {
-    const i = out.length, h = huruf(i)
-    const teks = [...(ikut.get(b.id) ?? []).map((x) => x.tajuk), ...b.jk.map((j) => j.nama)]
-    out.push({ huruf: h, tajuk: b.nama, warna: warnaBahagian(p, i), item: teks.map((t, n) => ({ kod: `${h}${n + 1}`, teks: t })) })
-  })
-  if (takwim) {
-    const i = out.length, h = huruf(i)
-    out.push({ huruf: h, tajuk: `Takwim Tahunan ${takwim.tahun}`, warna: warnaBahagian(p, i), item: BULAN.map((t, n) => ({ kod: `${h}${n + 1}`, teks: t })) })
+  const bab = (tajuk: string, item: string[]) => {
+    const n = out.length + 1
+    out.push({ huruf: String(n), tajuk, warna: warnaBahagian(p, out.length), item: item.map((t, i) => ({ kod: `${n}.${i + 1}`, teks: t })) })
   }
+  const { a: sA, ikut, am } = asingSeksyen(seksyen, data)
+  bab('Pengenalan', [...sA.map((x) => x.tajuk), 'Carta Organisasi', ...(denganSenarai ? ['Senarai Guru & Staf'] : [])])
+  data.forEach((b) => bab(tajukBab(b.nama), [...(ikut.get(b.id) ?? []).map((x) => x.tajuk), ...b.jk.map((j) => j.nama)]))
+  if (am.length || takwim) bab('Maklumat Am', [...am.map((x) => x.tajuk), ...(takwim ? BULAN.map((t) => `Takwim ${t} ${takwim.tahun}`) : [])])
   return out
 }
 
@@ -230,12 +227,12 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
   const blokBhg = useMemo(() => {
     const carta = binaCarta(k, data)
     const guru = denganSenarai ? senaraiGuruBuku(k.data) : []
-    const { a: sA, ikut } = asingSeksyen(seksyen, data)
+    const { a: sA, ikut, am } = asingSeksyen(seksyen, data)
     const bidangT = [...k.data.bidang].sort((a, b) => a.susunan - b.susunan)
     const warnaBidang = (id: string) => { const i = data.findIndex((x) => x.id === id); return i >= 0 ? warnaBahagian(p, i + 1) : p.utama }
     return bhg.map((b, bi) => {
       if (bi === 0) return binaBlokA(b, sA, carta, guru, p, telefon)
-      if (takwim && bi === bhg.length - 1) return binaBlokTakwim(b, takwim, bidangT, warnaBidang)
+      if (bi === data.length + 1) return [...blokSeksyen(b, am), ...(takwim ? binaBlokTakwim({ ...b, item: b.item.slice(am.length) }, takwim, bidangT, warnaBidang) : [])]
       const bd = data[bi - 1], sB = bd ? ikut.get(bd.id) ?? [] : [], n = sB.length
       return [...blokSeksyen(b, sB), ...(bd?.jk ?? []).map((j, ji): Blok => ({ key: `${b.huruf}-${j.no}`, kod: b.item[n + ji].kod, el: <IsiJK j={j} kod={b.item[n + ji].kod} w={b.warna} gaya={reka.isi} p={p} /> }))]
     })
@@ -327,7 +324,7 @@ function PemisahSambungan({ s, b, item, ms, halaman }: { s: Sekolah; b: Bahagian
     <section className="relative overflow-hidden bg-white shadow-card print:shadow-none break-after-page" style={{ width: LEBAR, height: TINGGI }}>
       <div className="flex items-center gap-4 px-16 py-8 text-white" style={{ background: hex(b.warna), ...X }}>
         <span className="text-5xl font-black">{b.huruf}</span>
-        <div><div className="text-[9px] font-bold tracking-[0.35em] opacity-80">BAHAGIAN {b.huruf} · SAMBUNGAN</div><div className="text-xl font-black uppercase">{b.tajuk}</div></div>
+        <div><div className="text-[9px] font-bold tracking-[0.35em] opacity-80">BAB {b.huruf} · SAMBUNGAN</div><div className="text-xl font-black uppercase">{b.tajuk}</div></div>
       </div>
       <div className="px-16 pt-8"><SenaraiItem b={b} item={item} lajur={2} ms={ms} /></div>
       <Kaki s={s} w={b.warna} ms={halaman} />
@@ -362,7 +359,7 @@ export function Kulit({ s, p, reka, bhg }: { s: Sekolah; p: Palet; reka: RekaBuk
   const tajukBawah = (
     <div className="flex">{bhg.slice(0, 6).map((b) => (
       <div key={b.huruf} className="flex-1 px-3 py-3 text-white" style={{ background: hex(b.warna), ...X }}>
-        <div className="text-[8px] font-bold tracking-widest opacity-80">BAHAGIAN {b.huruf}</div>
+        <div className="text-[8px] font-bold tracking-widest opacity-80">BAB {b.huruf}</div>
         <div className="text-[10px] font-extrabold uppercase leading-tight">{b.tajuk.replace(/ & Maklumat Sekolah/, '')}</div>
       </div>))}
     </div>
@@ -468,7 +465,7 @@ export function Pemisah({ s, p, gaya, b, no, ms, halaman }: { s: Sekolah; p: Pal
         <div className="absolute right-[10%] top-[12%] h-[16%] aspect-square rounded-full border-[8px] border-white/80" />
         <div className="absolute right-[-6%] bottom-[-18%] h-[50%] aspect-square rounded-full" style={{ background: hex(b.warna === p.kedua ? p.aksen : p.kedua), ...X }} />
         <div className="relative p-10 text-white">
-          <div className="text-[9px] font-bold tracking-[0.35em] opacity-80">BAHAGIAN</div>
+          <div className="text-[9px] font-bold tracking-[0.35em] opacity-80">BAB</div>
           <div className="text-[110px] font-black leading-none">{b.huruf}</div>
           <div className="mt-6 text-2xl font-black uppercase leading-tight max-w-[60%]">{b.tajuk}</div>
         </div>
@@ -482,7 +479,7 @@ export function Pemisah({ s, p, gaya, b, no, ms, halaman }: { s: Sekolah; p: Pal
     <section className={HALAMAN} style={{ background: w, ...X }}>
       <div className="absolute inset-0 flex items-center justify-center text-[420px] font-black text-white/10 leading-none select-none">{b.huruf}</div>
       <div className="relative p-12 text-white">
-        <div className="text-xs font-bold tracking-[0.4em] opacity-80">BAHAGIAN {b.huruf}</div>
+        <div className="text-xs font-bold tracking-[0.4em] opacity-80">BAB {b.huruf}</div>
         <div className="mt-2 text-5xl font-black uppercase leading-[1.05]">{b.tajuk}</div>
         <div className="mt-5 h-1.5 w-20 rounded-full bg-white/80" />
       </div>
@@ -494,7 +491,7 @@ export function Pemisah({ s, p, gaya, b, no, ms, halaman }: { s: Sekolah; p: Pal
     <section className={HALAMAN}>
       <div className="p-12">
         <div className="text-[200px] font-black leading-none" style={{ color: 'transparent', WebkitTextStroke: `3px ${w}` }}>{b.huruf}</div>
-        <div className="text-xs font-bold tracking-[0.4em] mt-2" style={{ color: w }}>BAHAGIAN {b.huruf}</div>
+        <div className="text-xs font-bold tracking-[0.4em] mt-2" style={{ color: w }}>BAB {b.huruf}</div>
         <div className="mt-1 text-4xl font-black uppercase" style={{ color: hex(p.utama) }}>{b.tajuk}</div>
         <div className="mt-4 h-1.5 w-16 rounded-full" style={{ background: w, ...X }} />
         <div className="mt-8"><SenaraiItem b={b} item={item} lajur={2} ms={ms} />{lagi > 0 && <div className="mt-2 text-[10px] font-semibold text-slate-400">Bersambung di halaman sebelah ({lagi} lagi) →</div>}</div>
@@ -506,13 +503,13 @@ export function Pemisah({ s, p, gaya, b, no, ms, halaman }: { s: Sekolah; p: Pal
   return (
     <section className={HALAMAN}>
       <div className="absolute inset-y-0 left-0 w-[36%] flex flex-col text-white" style={{ background: w, ...X }}>
-        <div className="p-8"><div className="text-[9px] font-bold tracking-[0.35em] opacity-80">BAHAGIAN</div><div className="text-[9px] font-bold tracking-[0.2em] opacity-60">BUKU PENGURUSAN {s.tahun_semasa}</div></div>
+        <div className="p-8"><div className="text-[9px] font-bold tracking-[0.35em] opacity-80">BAB</div><div className="text-[9px] font-bold tracking-[0.2em] opacity-60">BUKU PENGURUSAN {s.tahun_semasa}</div></div>
         <div className="flex-1 flex items-center justify-center text-[180px] font-black leading-none">{b.huruf}</div>
         <div className="p-8 flex items-center gap-2"><Logo s={s} saiz={44} /><div className="text-[9px] font-bold leading-tight">{namaPendek(s)}</div></div>
       </div>
       <div className="absolute right-0 top-[10%] w-7 h-16 rounded-l-lg flex items-center justify-center text-white text-xs font-black" style={{ background: w, ...X }}>{b.huruf}</div>
       <div className="absolute left-[36%] right-0 inset-y-0 p-10 pr-12">
-        <div className="text-[9px] font-bold tracking-[0.35em]" style={{ color: w }}>BAHAGIAN {b.huruf}</div>
+        <div className="text-[9px] font-bold tracking-[0.35em]" style={{ color: w }}>BAB {b.huruf}</div>
         <div className="mt-1 text-3xl font-black uppercase leading-tight" style={{ color: hex(p.utama) }}>{b.tajuk}</div>
         <div className="mt-3 flex gap-1"><span className="h-1.5 w-10 rounded-full" style={{ background: w, ...X }} /><span className="h-1.5 w-4 rounded-full" style={{ background: hex(p.kedua), ...X }} /></div>
         <div className="mt-8"><SenaraiItem b={b} item={item} lajur={1} ms={ms} />{lagi > 0 && <div className="mt-2 text-[10px] font-semibold text-slate-400">Bersambung di halaman sebelah ({lagi} lagi) →</div>}</div>
@@ -566,7 +563,7 @@ function IsiJK({ j, kod, w, gaya, p }: { j: JKEksport; kod: string; w: string; g
       <TajukSub kod={kod} tajuk={j.nama} w={w} kanan={j.kod && <span className="text-[10px] text-slate-400">{j.kod}</span>} />
       <table className="w-full border-collapse text-[11.5px]">
         <thead><tr style={{ background: hex(w), ...X }}><th className="border border-slate-300 px-3 py-1.5 text-left text-white w-[34%]">Jawatan</th><th className="border border-slate-300 px-3 py-1.5 text-left text-white">Nama</th></tr></thead>
-        <tbody>{j.ahli.map((a, i) => <tr key={i} className={i % 2 ? '' : 'bg-slate-50'}><td className="border border-slate-300 px-3 py-1 font-semibold align-top">{a.jawatan}</td><td className="border border-slate-300 px-3 py-1">{nama(a)}</td></tr>)}
+        <tbody>{j.ahli.map((a, i) => a.tajuk ? <tr key={i}><td colSpan={2} className="border border-slate-300 px-3 py-1 font-black uppercase text-[10.5px] tracking-wide" style={{ color: hex(w), background: hex(p.lembut), ...X }}>{a.jawatan}</td></tr> : <tr key={i} className={i % 2 ? '' : 'bg-slate-50'}><td className="border border-slate-300 px-3 py-1 font-semibold align-top">{a.jawatan}</td><td className="border border-slate-300 px-3 py-1">{nama(a)}</td></tr>)}
           {j.ahli.length === 0 && <tr><td colSpan={2} className="border border-slate-300 px-3 py-1 italic text-slate-400">Belum ada ahli dilantik</td></tr>}</tbody>
       </table>
       {tugas}
@@ -577,7 +574,7 @@ function IsiJK({ j, kod, w, gaya, p }: { j: JKEksport; kod: string; w: string; g
       <div className="flex items-baseline gap-2 border-b-2 pb-0.5 mb-1" style={{ borderColor: hex(w) }}>
         <b className="text-[11px]" style={{ color: hex(w) }}>{kod}</b><b className="text-[12.5px] uppercase" style={{ color: hex(p.utama) }}>{j.nama}</b>
       </div>
-      {j.ahli.map((a, i) => (
+      {j.ahli.map((a, i) => a.tajuk ? <div key={i} className="mt-1 text-[10.5px] font-black uppercase tracking-wide" style={{ color: hex(w) }}>{a.jawatan}</div> : (
         <div key={i} className="flex gap-2 text-[11px] leading-snug">
           <span className="w-[30%] shrink-0 font-semibold text-slate-600">{a.jawatan}</span>
           <span className="flex-1">{a.nama.join(', ')}</span>
@@ -595,7 +592,7 @@ function IsiJK({ j, kod, w, gaya, p }: { j: JKEksport; kod: string; w: string; g
         {j.kod && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border" style={{ borderColor: hex(w), color: hex(w) }}>{j.kod}</span>}
       </div>
       <table className="w-full border-collapse text-[11.5px]"><tbody>
-        {j.ahli.map((a, i) => <tr key={i} className="border-t border-slate-100"><td className="px-4 py-1.5 w-[32%] align-top font-semibold" style={{ color: hex(p.utama) }}>{a.jawatan}</td><td className="px-4 py-1.5">{nama(a)}</td></tr>)}
+        {j.ahli.map((a, i) => a.tajuk ? <tr key={i} className="border-t border-slate-100"><td colSpan={2} className="px-4 pt-2 pb-1 text-[10.5px] font-black uppercase tracking-wide" style={{ color: hex(w) }}>{a.jawatan}</td></tr> : <tr key={i} className="border-t border-slate-100"><td className="px-4 py-1.5 w-[32%] align-top font-semibold" style={{ color: hex(p.utama) }}>{a.jawatan}</td><td className="px-4 py-1.5">{nama(a)}</td></tr>)}
         {j.ahli.length === 0 && <tr><td colSpan={2} className="px-4 py-2 italic text-slate-400">Belum ada ahli dilantik</td></tr>}
       </tbody></table>
       {tugas && <div className="px-4 pb-3">{tugas}</div>}

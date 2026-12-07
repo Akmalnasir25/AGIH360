@@ -212,8 +212,9 @@ function LantikGuru({ guruId, bidangId, kelas, tutup }: { guruId: string; bidang
             <div key={x.s.id} className="flex items-center gap-2 rounded-xl border border-navy-100 px-3 py-2 text-sm">
               <span className={`cip shrink-0 ${x.kelas === 'ketua' ? 'bg-brand-100 text-brand-700' : x.kelas === 'su' ? 'bg-sky-100 text-sky-700' : 'bg-navy-100 text-navy-600'}`}>{x.label}</span>
               <span className="flex-1 min-w-0 truncate font-semibold">{namaPendekJK(x.jk.nama)}</span>
+              {x.s.kumpulan ? <span className="text-[11px] text-sky-700 font-medium">ahli kumpulan</span> : <>
               <button disabled={sibuk} onClick={() => setTukarSlot(x.s.id)} title="Tukar kepada guru lain" className="btn-hantu py-1 px-2 text-xs"><RefreshCw size={13} /> Tukar</button>
-              <button disabled={sibuk} onClick={() => void gugur(x.s.id, namaPendekJK(x.jk.nama))} title="Gugurkan" className="btn-hantu py-1 px-2 text-xs text-rose-600"><UserMinus size={13} /> Gugur</button>
+              <button disabled={sibuk} onClick={() => void gugur(x.s.id, namaPendekJK(x.jk.nama))} title="Gugurkan" className="btn-hantu py-1 px-2 text-xs text-rose-600"><UserMinus size={13} /> Gugur</button></>}
             </div>
           ))}
         </div>

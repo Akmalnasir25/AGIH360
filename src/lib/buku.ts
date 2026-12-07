@@ -94,3 +94,11 @@ export function senaraiGuruBuku(d: { guru: import('./types').Guru[]; gred: impor
   ]
   return kump.filter((k) => k.baris.length)
 }
+
+/** Tajuk bab bagi bidang, ikut format Buku Pengurusan TS25 (cth. Pentadbiran → Pengurusan Organisasi). */
+export function tajukBab(nama: string) {
+  if (/^pengurusan/i.test(nama)) return nama
+  if (/pentadbiran/i.test(nama)) return 'Pengurusan Organisasi'
+  if (/pendidikan khas|ppki/i.test(nama)) return 'Pengurusan PPKI'
+  return `Pengurusan ${nama}`
+}

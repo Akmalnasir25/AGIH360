@@ -1,12 +1,13 @@
 import { HARI, WARNA_JENIS, type BulanTakwim } from './takwim'
 import { paletIkut, warnaBahagian, type RekaBuku } from './tema'
-import type { KumpulanGuruBuku } from './buku'
+import { tajukBab, type KumpulanGuruBuku } from './buku'
 import type { Konteks } from './indeks'
 import type { Sekolah } from './types'
 import { isiKepala } from './kepala'
+import { namaKumpulan } from './kumpulan'
 
 /** Struktur senarai jawatankuasa sedia untuk dieksport */
-export interface BarisAhli { jawatan: string; nama: string[] }  // nama[] > 1 bila peranan sama digabung (cth AJK)
+export interface BarisAhli { jawatan: string; nama: string[]; /** baris tajuk sub-bahagian (cth. KEBERSIHAN) — jawatan = nama bahagian */ tajuk?: boolean }  // nama[] > 1 bila peranan sama digabung (cth AJK)
 export interface JKEksport { no: string; kod: string | null; nama: string; tahap: string; tempoh: string; ahli: BarisAhli[]; kosong: number; bidangTugas: string[] }
 export interface BidangEksport { id: string; huruf: string; nama: string; jk: JKEksport[] }
 export interface Skop { bidang?: string[]; jk?: string[] }
@@ -35,13 +36,16 @@ export function kumpul(k: Konteks, skop: Skop, p: Pilihan): BidangEksport[] {
         const slot = d.slot.filter((s) => s.jawatankuasa_id === j.id).sort((a, c) => a.susunan - c.susunan)
         const ahli: BarisAhli[] = []
         let kosong = 0
+        let bhg: string | null = null
         for (const s of slot) {
-          const gid = k.pemegangSlot.get(s.id)
-          const nama = gid ? guru.get(gid) ?? '' : null
+          const kump = s.kumpulan ? namaKumpulan(d, s) : null
+          const gid = kump ? undefined : k.pemegangSlot.get(s.id)
+          const nama = kump ?? (gid ? guru.get(gid) ?? '' : null)
           if (!nama) { kosong++; if (!p.tunjukKosong) continue }
-          const jawatan = s.label || peranan.get(s.peranan_id)?.nama || ''
+          if ((s.bahagian ?? null) !== bhg) { bhg = s.bahagian ?? null; if (bhg) ahli.push({ jawatan: bhg, nama: [], tajuk: true }) }
+          const jawatan = (kump ? null : s.label) || peranan.get(s.peranan_id)?.nama || ''
           const akhir = ahli[ahli.length - 1]
-          if (p.gabungPeranan && akhir && akhir.jawatan === jawatan) akhir.nama.push(nama ?? KOSONG)
+          if (p.gabungPeranan && akhir && !akhir.tajuk && akhir.jawatan === jawatan) akhir.nama.push(nama ?? KOSONG)
           else ahli.push({ jawatan, nama: [nama ?? KOSONG] })
         }
         return {
@@ -54,6 +58,15 @@ export function kumpul(k: Konteks, skop: Skop, p: Pilihan): BidangEksport[] {
     })
   })
   return hasil
+}
+
+/** Baris tajuk sub-bahagian JK dalam jadual Word (merentas dua lajur). */
+type DocxM = typeof import('docx')
+function barisTajukWord(D: Pick<DocxM, 'TableRow' | 'TableCell' | 'ShadingType' | 'BorderStyle' | 'Paragraph' | 'TextRun'>, nama: string, keepNext: boolean) {
+  const { TableRow, TableCell, ShadingType, BorderStyle, Paragraph, TextRun } = D
+  return new TableRow({ cantSplit: true, children: [new TableCell({ columnSpan: 2, shading: { type: ShadingType.CLEAR, fill: 'DCE6F2', color: 'auto' },
+    borders: { top: { style: BorderStyle.SINGLE, size: 4, color: '8A9FBD' }, bottom: { style: BorderStyle.SINGLE, size: 4, color: '8A9FBD' }, left: { style: BorderStyle.SINGLE, size: 4, color: '8A9FBD' }, right: { style: BorderStyle.SINGLE, size: 4, color: '8A9FBD' } },
+    children: [new Paragraph({ keepNext, children: [new TextRun({ text: nama.toUpperCase(), bold: true, size: 19 })] })] })] })
 }
 
 export function tajukDokumen(_s: Sekolah, data: BidangEksport[]) {
@@ -195,7 +208,7 @@ export async function keWord(s: Sekolah, data: BidangEksport[], mod: ModKepalaDo
       anak.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         columnWidths: [2800, 6200],
-        rows: j.ahli.map((a, ri) => new TableRow({
+        rows: j.ahli.map((a, ri) => a.tajuk ? barisTajukWord(D, a.jawatan, ri < j.ahli.length - 1) : new TableRow({
           cantSplit: true,
           children: [
             new TableCell({
@@ -247,10 +260,10 @@ export async function keExcel(s: Sekolah, data: BidangEksport[], k: Konteks) {
   kepala.values = ['Bil', 'Bidang', 'Jawatankuasa', 'Jawatan', 'Nama Guru']
   kepala.eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } }; c.border = kotak })
   let n = 0
-  for (const b of data) for (const j of b.jk) for (const a of j.ahli) for (const nm of a.nama) {
-    const r = rata.addRow([++n, b.nama, `${j.no} ${j.nama}`, a.jawatan, nm])
+  for (const b of data) for (const j of b.jk) { let bhg = ''; for (const a of j.ahli) { if (a.tajuk) { bhg = a.jawatan; continue } for (const nm of a.nama) {
+    const r = rata.addRow([++n, b.nama, `${j.no} ${j.nama}`, bhg ? `${bhg} — ${a.jawatan}` : a.jawatan, nm])
     r.eachCell((c) => (c.border = kotak))
-  }
+  } } }
   rata.autoFilter = { from: 'A3', to: `E${3 + n}` }
 
   // Helaian per bidang: gaya buku pengurusan
@@ -267,6 +280,7 @@ export async function keExcel(s: Sekolah, data: BidangEksport[], k: Konteks) {
       ws.mergeCells(`A${t.number}:B${t.number}`)
       t.getCell(1).font = { bold: true, size: 11 }
       for (const a of j.ahli) {
+        if (a.tajuk) { const t2 = ws.addRow([a.jawatan.toUpperCase()]); ws.mergeCells(`A${t2.number}:B${t2.number}`); t2.getCell(1).font = { bold: true, size: 10 }; continue }
         const r = ws.addRow([a.jawatan, a.nama.map((nm, i) => (a.nama.length > 1 ? `${i + 1}. ${nm}` : nm)).join('\n')])
         r.getCell(1).font = { bold: true }
         r.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: KELABU } }
@@ -331,10 +345,9 @@ export function binaCarta(k: Konteks, data: BidangEksport[]): Carta {
 }
 
 // ───────────────────────── BUKU PENGURUSAN (Word) ─────────────────────────
-export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta, seksyen: { tajuk: string; isi: string | null; imej: string | null; bidang_id?: string | null }[] = [], reka?: RekaBuku, guru: KumpulanGuruBuku[] = [], takwim: BulanTakwim[] | null = null, bidangTakwim: { id: string; nama: string }[] = []) {
+export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta, seksyen: { tajuk: string; isi: string | null; imej: string | null; bidang_id?: string | null; bab?: string | null }[] = [], reka?: RekaBuku, guru: KumpulanGuruBuku[] = [], takwim: BulanTakwim[] | null = null, bidangTakwim: { id: string; nama: string }[] = []) {
   const pl = paletIkut(reka?.palet)
-  const huruf = (i: number) => String.fromCharCode(65 + i)
-  const mula = 1  // Bahagian A = Pengenalan & Maklumat Sekolah (sentiasa ada)
+  const mula = 1  // Bab 1 = Pengenalan (sentiasa ada); bab bidang bermula Bab 2
   const D = await import('docx')
   const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType, HeadingLevel, PageBreak, TableOfContents, VerticalAlign } = D
   const garis = { style: BorderStyle.SINGLE, size: 4, color: '7A8BA6' }
@@ -363,14 +376,15 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   anak.push(new Paragraph({ children: [new PageBreak()] }))
 
   // Bab Pengenalan
-  anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: warnaBahagian(pl, 0), color: 'auto' }, children: [new TextRun({ text: 'BAHAGIAN A: PENGENALAN & MAKLUMAT SEKOLAH' })] }))
+  anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: warnaBahagian(pl, 0), color: 'auto' }, children: [new TextRun({ text: 'BAB 1: PENGENALAN' })] }))
   // Seksyen tanpa bidang (atau bidangnya tiada dalam buku) → Bahagian A; selainnya di awal bab bidang
   const adaBidang = new Set(data.map((b) => b.id))
-  const seksyenA = seksyen.filter((x) => !x.bidang_id || !adaBidang.has(x.bidang_id))
-  const tulisSeksyen = async (senarai: typeof seksyen, warna: string) => {
+  const seksyenAm = seksyen.filter((x) => x.bab === 'am')
+  const seksyenA = seksyen.filter((x) => x.bab !== 'am' && (!x.bidang_id || !adaBidang.has(x.bidang_id)))
+  const tulisSeksyen = async (senarai: typeof seksyen, warna: string, bab: number) => {
     const { ImageRun } = D
-    for (const x of senarai) {
-      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: x.tajuk.toUpperCase(), color: warna })] }))
+    for (const [xi, x] of senarai.entries()) {
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: warna })] }))
       for (const p of (x.isi ?? '').split(/\n\s*\n/)) {
         if (!p.trim()) continue
         const baris = p.split('\n')
@@ -391,12 +405,12 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
     }
   }
   if (seksyenA.length) {
-    await tulisSeksyen(seksyenA, warnaBahagian(pl, 0))
+    await tulisSeksyen(seksyenA, warnaBahagian(pl, 0), 1)
     anak.push(new Paragraph({ children: [new PageBreak()] }))
   }
 
   // Carta organisasi
-  anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: 'CARTA ORGANISASI', color: warnaBahagian(pl, 0) })] }))
+  anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: `1.${seksyenA.length + 1}  CARTA ORGANISASI`, color: warnaBahagian(pl, 0) })] }))
   const kotak = (teks: string[], fill: string) => new TableCell({
     borders: tiadaSempadan, verticalAlign: VerticalAlign.CENTER, shading: { type: ShadingType.CLEAR, fill, color: 'auto' },
     margins: { top: 100, bottom: 100, left: 100, right: 100 },
@@ -422,7 +436,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   if (guru.length) {
     const tel = reka?.telefon !== false
     anak.push(new Paragraph({ children: [new PageBreak()] }))
-    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: 'SENARAI GURU & STAF', color: warnaBahagian(pl, 0) })] }))
+    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: `1.${seksyenA.length + 2}  SENARAI GURU & STAF`, color: warnaBahagian(pl, 0) })] }))
     let bil = 0
     const sel = (t: string, o: { kepala?: boolean; lebar?: number } = {}) => new TableCell({
       borders: sempadan, width: o.lebar ? { size: o.lebar, type: WidthType.PERCENTAGE } : undefined,
@@ -446,13 +460,14 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   for (const [bi, b] of data.entries()) {
     const w = warnaBahagian(pl, bi + mula)
     anak.push(new Paragraph({ children: [new PageBreak()] }))
-    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: w, color: 'auto' }, children: [new TextRun({ text: `BAHAGIAN ${huruf(bi + mula)}: ${b.nama.toUpperCase()}` })] }))
-    await tulisSeksyen(seksyen.filter((x) => x.bidang_id === b.id), w)
-    for (const j of b.jk) {
-      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, keepLines: true, spacing: { before: 240, after: 80 }, children: [new TextRun({ text: `${j.no}  ${j.nama}${j.kod ? `  (${j.kod})` : ''}` })] }))
+    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: w, color: 'auto' }, children: [new TextRun({ text: `BAB ${bi + mula + 1}: ${tajukBab(b.nama).toUpperCase()}` })] }))
+    const sB = seksyen.filter((x) => x.bab !== 'am' && x.bidang_id === b.id)
+    await tulisSeksyen(sB, w, bi + mula + 1)
+    for (const [ji, j] of b.jk.entries()) {
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, keepLines: true, spacing: { before: 240, after: 80 }, children: [new TextRun({ text: `${bi + mula + 1}.${sB.length + ji + 1}  ${j.nama}${j.kod ? `  (${j.kod})` : ''}` })] }))
       anak.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
-        rows: j.ahli.map((a, ri) => new TableRow({
+        rows: j.ahli.map((a, ri) => a.tajuk ? barisTajukWord(D, a.jawatan, ri < j.ahli.length - 1) : new TableRow({
           cantSplit: true,
           children: [
             new TableCell({ borders: sempadan, width: { size: 31, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: pl.lembut, color: 'auto' },
@@ -469,12 +484,17 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
     }
   }
 
-  // Takwim Tahunan — bahagian terakhir, satu jadual setiap bulan
+  // Bab Maklumat Am (bab terakhir): seksyen 'am' + Takwim Tahunan (satu jadual setiap bulan)
+  const babAm = data.length + mula + 1
+  if (seksyenAm.length || takwim) {
+    anak.push(new Paragraph({ children: [new PageBreak()] }))
+    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: warnaBahagian(pl, data.length + mula), color: 'auto' }, children: [new TextRun({ text: `BAB ${babAm}: MAKLUMAT AM` })] }))
+    await tulisSeksyen(seksyenAm, warnaBahagian(pl, data.length + mula), babAm)
+  }
   if (takwim) {
     const ti = data.length + mula, w = warnaBahagian(pl, ti)
     const wBidang = (id: string) => { const i = data.findIndex((x) => x.id === id); return i >= 0 ? warnaBahagian(pl, i + mula) : pl.utama }
-    anak.push(new Paragraph({ children: [new PageBreak()] }))
-    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: w, color: 'auto' }, children: [new TextRun({ text: `BAHAGIAN ${huruf(ti)}: TAKWIM TAHUNAN ${s.tahun_semasa}` })] }))
+    if (seksyenAm.length) anak.push(new Paragraph({ children: [new PageBreak()] }))
     const lebar = [7, 11, 7], baki = (100 - 25) / Math.max(1, bidangTakwim.length)
     const selT = (teks: string[], o: { fill?: string; putih?: boolean; bold?: boolean; span?: number; lebar?: number; tengah?: boolean } = {}) => new TableCell({
       borders: sempadan, columnSpan: o.span, width: o.lebar ? { size: o.lebar, type: WidthType.PERCENTAGE } : undefined,
@@ -483,7 +503,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
     })
     takwim.forEach((m, mi) => {
       if (mi > 0) anak.push(new Paragraph({ children: [new PageBreak()] }))
-      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { after: 100 }, children: [new TextRun({ text: `${m.nama.toUpperCase()} ${s.tahun_semasa}`, color: w })] }))
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { after: 100 }, children: [new TextRun({ text: `${babAm}.${seksyenAm.length + mi + 1}  TAKWIM ${m.nama.toUpperCase()} ${s.tahun_semasa}`, color: w })] }))
       anak.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [

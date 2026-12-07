@@ -75,6 +75,10 @@ export interface Slot {
   peranan_id: string
   label: string | null
   susunan: number
+  /** Sub-bahagian dalam JK (cth. "Kebersihan") — jawatan berturutan dengan bahagian sama dikumpul di bawah satu tajuk */
+  bahagian?: string | null
+  /** Jawatan ahli kumpulan (tiada lantikan individu): lihat lib/kumpulan.ts */
+  kumpulan?: string | null
 }
 
 export interface Lantikan {
@@ -97,7 +101,7 @@ export interface Kelulusan { status: StatusAgihan; catatan: string | null; dikem
 export interface LogAudit { id: string | number; masa: string; pengguna: string | null; tindakan: string; butiran: string | null }
 
 /** Seksyen Bab Pengenalan dalam Buku Pengurusan */
-export interface SeksyenBuku { id: string; tajuk: string; isi: string | null; imej: string | null; susunan: number; /** null = Bahagian A; selainnya bab bidang tersebut */ bidang_id?: string | null }
+export interface SeksyenBuku { id: string; tajuk: string; isi: string | null; imej: string | null; susunan: number; /** null = Bahagian A; selainnya bab bidang tersebut */ bidang_id?: string | null; /** 'am' = Bab Maklumat Am (bab terakhir) */ bab?: string | null }
 
 /** Aktiviti takwim — satu baris setiap aktiviti, ikut bidang (lajur takwim). */
 export interface Takwim { id: string; tahun: number; tarikh: string; tarikh_tamat: string | null; bidang_id: string | null; aktiviti: string; susunan: number }

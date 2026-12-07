@@ -122,12 +122,12 @@ function PilihReka({ r, set }: { r: RekaBuku; set: (r: RekaBuku) => void }) {
 
       <Kumpulan tajuk="Senarai guru & staf" ikon={<ScrollText size={16} />} sub="Dijana terus daripada halaman Guru: nama, gred, jawatan, opsyen/subjek dan no. telefon — diasing ikut sesi & staf sokongan.">
         <div className="flex flex-wrap gap-5 text-sm">
-          <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={r.senaraiGuru !== false} onChange={(e) => set({ ...r, senaraiGuru: e.target.checked })} /> Sertakan dalam Bahagian A</label>
+          <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={r.senaraiGuru !== false} onChange={(e) => set({ ...r, senaraiGuru: e.target.checked })} /> Sertakan dalam Bab 1 (Pengenalan)</label>
           <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand-500 h-4 w-4" disabled={r.senaraiGuru === false} checked={r.telefon !== false} onChange={(e) => set({ ...r, telefon: e.target.checked })} /> Papar no. telefon</label>
         </div>
       </Kumpulan>
 
-      <Kumpulan tajuk="Takwim Tahunan" ikon={<ScrollText size={16} />} sub="Diambil terus daripada halaman Takwim: satu jadual setiap bulan (tarikh, hari, minggu persekolahan & aktiviti ikut bidang), sebagai bahagian terakhir buku.">
+      <Kumpulan tajuk="Takwim Tahunan" ikon={<ScrollText size={16} />} sub="Diambil terus daripada halaman Takwim: satu jadual setiap bulan (tarikh, hari, minggu persekolahan & aktiviti ikut bidang), dalam Bab Maklumat Am (bab terakhir buku).">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={r.takwim !== false} onChange={(e) => set({ ...r, takwim: e.target.checked })} /> Sertakan Takwim {s.tahun_semasa} dalam buku</label>
       </Kumpulan>
 

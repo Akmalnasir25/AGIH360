@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Archive, ArchiveRestore, ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronRight, CopyPlus, FileDown, FlaskConical, Lock, MousePointerClick, Pencil, Plus, Search, Sparkles, UserMinus, UserPlus, Users, Wand2, X } from 'lucide-react'
 import { useAplikasi } from '../context/Aplikasi'
@@ -14,6 +14,7 @@ import { boleh } from '../lib/kuasa'
 import { STATUS_KUNCI } from '../lib/stor'
 import type { Jawatankuasa as JK } from '../lib/types'
 import { supabase } from '../lib/supabase'
+import { dikiraKumpulan, hurai, labelKumpulan, namaKumpulan, type JenisKumpulan } from '../lib/kumpulan'
 
 /** true jika lebar skrin ≥ px. ≥1024: panel guru di kanan; ≥1280: senarai JK di kiri juga. */
 function useLebar(px: number) {
@@ -205,6 +206,7 @@ function PanelJK({ jk, slotAktif, pilihSlot, lantik, urus, terkunci, tambahAhli,
   const { k, ubah, simulasi } = useAplikasi()
   const [bukaPentadbir, setBukaPentadbir] = useState(false)
   const [suntingSlot, setSuntingSlot] = useState<string | null>(null)
+  const [slotBaru, setSlotBaru] = useState(false)
   if (!k) return null
   const d = k.data
   const b = d.bidang.find((x) => x.id === jk.bidang_id)
@@ -274,18 +276,30 @@ function PanelJK({ jk, slotAktif, pilihSlot, lantik, urus, terkunci, tambahAhli,
         {!lipat && nPentadbir >= 3 && (
           <button onClick={() => setBukaPentadbir(false)} className="w-full flex items-center gap-2 px-4 py-1.5 text-[11px] font-semibold text-navy-400 hover:bg-navy-50/60"><ChevronDown size={13} /> Lipat pentadbir</button>
         )}
-        {papar.map((s) => {
-          const gid = k.pemegangSlot.get(s.id)
+        {papar.map((s, i) => {
+          const kump = s.kumpulan ? namaKumpulan(d, s) : null
+          const gid = kump ? undefined : k.pemegangSlot.get(s.id)
           const g = gid ? guru.get(gid) : null
           const h = gid ? k.hasil.get(gid) : null
-          const label = s.label || peranan.get(s.peranan_id)?.nama || ''
+          const label = kump ? peranan.get(s.peranan_id)?.nama || 'AJK' : s.label || peranan.get(s.peranan_id)?.nama || ''
           const aktif = slotAktif === s.id
+          const klik = lantik && !kump
+          const tajukBhg = s.bahagian && s.bahagian !== papar[i - 1]?.bahagian ? s.bahagian : null
+          const bil = k.ahliKumpulan.get(s.id)?.length ?? 0
           return (
-            <div key={s.id} onClick={() => lantik && pilihSlot(s.id)}
-              className={`group flex items-center gap-3 px-4 py-2.5 transition ${lantik ? 'cursor-pointer' : ''} ${aktif ? 'bg-brand-50 ring-2 ring-inset ring-brand-400' : lantik ? 'hover:bg-navy-50/60' : ''}`}>
+            <Fragment key={s.id}>
+            {tajukBhg && <div className={`px-4 pt-3 pb-1.5 text-[11px] font-black uppercase tracking-wider ${w.teks} ${w.bg}`}>{tajukBhg}</div>}
+            <div onClick={() => klik && pilihSlot(s.id)}
+              className={`group flex items-center gap-3 px-4 py-2.5 transition ${s.bahagian ? 'pl-7' : ''} ${klik ? 'cursor-pointer' : ''} ${aktif ? 'bg-brand-50 ring-2 ring-inset ring-brand-400' : klik ? 'hover:bg-navy-50/60' : ''}`}>
               <div className="flex-1 min-w-0">
                 <div className="text-[11px] font-semibold text-navy-500 leading-snug">{label}</div>
-                {g && h ? (
+                {kump ? (
+                  <div className="mt-1 flex items-center gap-2 flex-wrap">
+                    <span className="h-6 w-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center shrink-0"><Users size={13} /></span>
+                    <span className="text-sm font-medium leading-snug">{kump}</span>
+                    <span className={`cip ${dikiraKumpulan(s.kumpulan) ? 'bg-sky-100 text-sky-700' : 'bg-navy-100 text-navy-500'}`}>{dikiraKumpulan(s.kumpulan) ? `dikira · ${bil} guru` : 'tidak dikira'}</span>
+                  </div>
+                ) : g && h ? (
                   <div className="mt-1 flex items-center gap-2">
                     <Avatar nama={g.nama} kecil />
                     <span className="text-sm font-medium leading-snug">{g.nama}</span>
@@ -299,10 +313,10 @@ function PanelJK({ jk, slotAktif, pilihSlot, lantik, urus, terkunci, tambahAhli,
               </div>
               <div className="w-16 shrink-0 text-right leading-tight">
                 <div className={`font-mono text-sm ${h?.status === 'terbeban' ? 'text-rose-600 font-bold' : 'text-navy-700'}`}>{h ? f2(h.indeks) : '—'}</div>
-                <div className="font-mono text-[10px] text-navy-400">{f1(k.skorSlot.get(s.id) ?? 0)} mata</div>
+                <div className="font-mono text-[10px] text-navy-400">{f1(k.skorSlot.get(s.id) ?? 0)} mata{kump && bil ? '/guru' : ''}</div>
               </div>
               {urus ? (
-                <div className="w-[76px] shrink-0 flex opacity-0 group-hover:opacity-100">
+                <div className="w-[76px] shrink-0 flex opacity-60 group-hover:opacity-100">
                   <button title="Naik" onClick={(e) => { e.stopPropagation(); alihSlot(s.id, -1) }} className="p-0.5 text-navy-300 hover:text-navy-700"><ArrowUp size={14} /></button>
                   <button title="Turun" onClick={(e) => { e.stopPropagation(); alihSlot(s.id, 1) }} className="p-0.5 text-navy-300 hover:text-navy-700"><ArrowDown size={14} /></button>
                   <button title="Sunting jawatan (peranan / keterangan)" onClick={(e) => { e.stopPropagation(); setSuntingSlot(s.id) }} className="p-0.5 text-navy-300 hover:text-navy-700"><Pencil size={14} /></button>
@@ -310,12 +324,14 @@ function PanelJK({ jk, slotAktif, pilihSlot, lantik, urus, terkunci, tambahAhli,
                 </div>
               ) : <span className="w-[76px]" />}
             </div>
+            </Fragment>
           )
         })}
         {slot.length === 0 && <p className="px-4 py-6 text-sm text-navy-400 text-center">Belum ada jawatan. Tambah di bawah.</p>}
       </div>
 
       {suntingSlot && <SuntingSlot slotId={suntingSlot} tutup={() => setSuntingSlot(null)} />}
+      {slotBaru && <SuntingSlot jkBaru={jk.id} tutup={() => setSlotBaru(false)} />}
       {(urus || (lantik && !simulasi)) && (
         <div className="p-3 border-t border-navy-100 bg-navy-50/40 flex flex-wrap items-center gap-2">
           {lantik && !simulasi && <button onClick={tambahAhli} className="btn-utama py-1.5 text-xs"><Users size={14} /> Tambah ramai ahli</button>}
@@ -325,6 +341,7 @@ function PanelJK({ jk, slotAktif, pilihSlot, lantik, urus, terkunci, tambahAhli,
               {d.peranan.map((p) => <option key={p.id} value={p.id}>{p.nama} (×{p.berat})</option>)}
             </select>
           )}
+          {urus && <button onClick={() => setSlotBaru(true)} className="btn-garis py-1.5 text-xs" title="Jawatan baharu dengan bahagian / ahli kumpulan (cth. Semua Guru Kelas)"><Plus size={14} /> Jawatan / ahli kumpulan</button>}
           <span className="ml-auto text-[11px] text-navy-400">Indeks: <span className="text-sky-600">●</span> kurang · <span className="text-brand-600">●</span> seimbang · <span className="text-rose-600">●</span> terbeban</span>
         </div>
       )}
@@ -519,26 +536,75 @@ export function SuntingJK({ jk, tutup }: { jk: Partial<JK>; tutup: () => void })
   )
 }
 
-/** Tukar peranan & keterangan (label) satu jawatan. */
-export function SuntingSlot({ slotId, tutup }: { slotId: string; tutup: () => void }) {
+const JENIS_KUMPULAN: { v: JenisKumpulan; t: string }[] = [
+  { v: 'semua_guru', t: 'Semua Guru — tidak dikira dalam beban' },
+  { v: 'peranan', t: 'Semua pemegang peranan (cth. Semua Guru Kelas, Semua Penyelaras) — dikira' },
+  { v: 'jk', t: 'Semua ahli JK / panitia tertentu — dikira' },
+  { v: 'subjek', t: 'Semua guru yang mengajar subjek — dikira' },
+  { v: 'teks', t: 'Teks bebas (cth. Semua PPM) — tidak dikira' },
+]
+
+/** Cipta / sunting satu jawatan: peranan, keterangan, bahagian dalam JK dan (pilihan) ahli kumpulan. */
+export function SuntingSlot({ slotId, jkBaru, tutup }: { slotId?: string; jkBaru?: string; tutup: () => void }) {
   const { k, ubah } = useAplikasi()
-  const sl = k?.data.slot.find((x) => x.id === slotId)
-  const [perananId, setPerananId] = useState(sl?.peranan_id ?? '')
+  const sl = slotId ? k?.data.slot.find((x) => x.id === slotId) : undefined
+  const jkId = sl?.jawatankuasa_id ?? jkBaru
+  const ajk = k?.data.peranan.find((p) => /^ajk$/i.test(p.nama))?.id
+  const [perananId, setPerananId] = useState(sl?.peranan_id ?? ajk ?? k?.data.peranan[0]?.id ?? '')
   const [label, setLabel] = useState(sl?.label ?? '')
+  const [bahagian, setBahagian] = useState(sl?.bahagian ?? '')
+  const h0 = hurai(sl?.kumpulan)
+  const [kump, setKump] = useState(!!h0)
+  const [jenis, setJenis] = useState<JenisKumpulan>(h0?.jenis ?? 'semua_guru')
+  const [nilai, setNilai] = useState(h0?.nilai ?? '')
   const [sibuk, setSibuk] = useState(false)
-  if (!k || !sl) return null
+  if (!k || !jkId) return null
+  const d = k.data
+  const slotJK = d.slot.filter((x) => x.jawatankuasa_id === jkId).sort((a, b) => a.susunan - b.susunan)
+  const senaraiBhg = [...new Set(slotJK.map((x) => x.bahagian).filter(Boolean))] as string[]
+  const kod = !kump ? null : jenis === 'semua_guru' || jenis === 'teks' ? jenis : nilai.trim() ? `${jenis}:${nilai.trim()}` : null
+  const perluNilai = kump && (jenis === 'peranan' || jenis === 'jk' || jenis === 'subjek') && !nilai.trim()
+  const perluLabel = kump && jenis === 'teks' && !label.trim()
   const simpan = async () => {
     setSibuk(true)
-    try { await ubah((s) => s.simpan('slot', { id: sl.id, peranan_id: perananId, label: label.trim() || null })); tutup() } finally { setSibuk(false) }
+    try {
+      const bhg = bahagian.trim() || null
+      const asas = { peranan_id: perananId, label: label.trim() || null, bahagian: bhg, kumpulan: kod }
+      if (sl) await ubah(async (s) => { await s.simpan('slot', { id: sl.id, ...asas }); if (kod && k.pemegangSlot.get(sl.id) && !sl.kumpulan) await s.batal(sl.id) })
+      else {
+        // Jawatan baharu: letak selepas jawatan terakhir dalam bahagian yang sama (jika ada), selainnya di hujung
+        const akhirBhg = bhg ? [...slotJK].reverse().find((x) => x.bahagian === bhg) : undefined
+        const susunan = akhirBhg ? akhirBhg.susunan + 1 : (slotJK[slotJK.length - 1]?.susunan ?? 0) + 1
+        await ubah(async (s) => {
+          const anjak = slotJK.filter((x) => x.susunan >= susunan).map((x) => ({ id: x.id, susunan: x.susunan + 1 }))
+          if (anjak.length) await s.simpanBanyak('slot', anjak)
+          await s.simpan('slot', { jawatankuasa_id: jkId, susunan, ...asas })
+        })
+      }
+      tutup()
+    } finally { setSibuk(false) }
   }
   return (
-    <Modal buka tutup={tutup} tajuk="Sunting jawatan" sub="Peranan menentukan mata beban; keterangan dipaparkan sebagai nama jawatan (cth. acara, rumah, tahun)." lebar="max-w-lg">
+    <Modal buka tutup={tutup} tajuk={sl ? 'Sunting jawatan' : 'Tambah jawatan'} sub="Peranan menentukan mata beban; keterangan dipaparkan sebagai nama jawatan. Bahagian mengumpul jawatan di bawah satu tajuk (cth. Kebersihan, Kesihatan, Keselamatan)." lebar="max-w-lg">
       <div className="space-y-3">
         <div><label className="label">Peranan</label>
-          <select className="input" value={perananId} onChange={(e) => setPerananId(e.target.value)}>{k.data.peranan.map((p) => <option key={p.id} value={p.id}>{p.nama} (×{p.berat})</option>)}</select></div>
-        <div><label className="label">Keterangan (pilihan)</label>
-          <input autoFocus className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="cth. Pidato BM (Ketua)" /></div>
-        <div className="flex justify-end gap-2 pt-2"><button onClick={tutup} className="btn-hantu">Batal</button><button disabled={sibuk} onClick={simpan} className="btn-utama"><Sparkles size={15} /> Simpan</button></div>
+          <select className="input" value={perananId} onChange={(e) => setPerananId(e.target.value)}>{d.peranan.map((p) => <option key={p.id} value={p.id}>{p.nama} (×{p.berat})</option>)}</select></div>
+        <div><label className="label">{kump ? 'Teks dipaparkan (pilihan — lalai ikut jenis kumpulan)' : 'Keterangan (pilihan)'}</label>
+          <input autoFocus className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={kump ? labelKumpulan(d, kod) || 'cth. Semua PPM' : 'cth. Penyelaras Kebersihan'} /></div>
+        <div><label className="label">Bahagian dalam JK (pilihan)</label>
+          <input className="input" list="senarai-bhg" value={bahagian} onChange={(e) => setBahagian(e.target.value)} placeholder="cth. Kebersihan — kosongkan untuk jawatan utama" />
+          <datalist id="senarai-bhg">{senaraiBhg.map((b) => <option key={b} value={b} />)}</datalist></div>
+        <label className="flex items-center gap-2 text-sm font-medium pt-1"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={kump} onChange={(e) => setKump(e.target.checked)} /> Ahli kumpulan (tiada nama individu, cth. "Semua Guru Kelas")</label>
+        {kump && (
+          <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 space-y-2">
+            <select className="input" value={jenis} onChange={(e) => { setJenis(e.target.value as JenisKumpulan); setNilai('') }}>{JENIS_KUMPULAN.map((x) => <option key={x.v} value={x.v}>{x.t}</option>)}</select>
+            {jenis === 'peranan' && <select className="input" value={nilai} onChange={(e) => setNilai(e.target.value)}><option value="">— pilih peranan —</option>{d.peranan.map((p) => <option key={p.id} value={p.id}>Semua {p.nama}</option>)}</select>}
+            {jenis === 'jk' && <select className="input" value={nilai} onChange={(e) => setNilai(e.target.value)}><option value="">— pilih JK / panitia —</option>{[...d.bidang].sort((a, b) => a.susunan - b.susunan).map((b) => <optgroup key={b.id} label={b.nama}>{d.jawatankuasa.filter((j) => j.bidang_id === b.id).sort((x, y) => x.susunan - y.susunan).map((j) => <option key={j.id} value={j.id}>{j.nama}</option>)}</optgroup>)}</select>}
+            {jenis === 'subjek' && <input className="input" value={nilai} onChange={(e) => setNilai(e.target.value)} placeholder="cth. PJK — padan dengan subjek ajar guru" />}
+            <p className="text-[11px] text-navy-500">{dikiraKumpulan(kod) ? 'Mata jawatan ini ditambah ke beban setiap ahli kumpulan.' : 'Tidak dikira dalam beban sesiapa.'}</p>
+          </div>
+        )}
+        <div className="flex justify-end gap-2 pt-2"><button onClick={tutup} className="btn-hantu">Batal</button><button disabled={sibuk || perluNilai || perluLabel} onClick={simpan} className="btn-utama"><Sparkles size={15} /> Simpan</button></div>
       </div>
     </Modal>
   )

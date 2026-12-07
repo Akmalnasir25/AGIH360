@@ -66,7 +66,7 @@ describe('takwim → eksport', () => {
     await keWordBuku(d.sekolah, data, binaCarta(k, data), [], undefined, [], bulan, bidang)
     const zip = await JSZip.loadAsync(await ditangkap[0].blob.arrayBuffer())
     const xml = await zip.file('word/document.xml')!.async('string')
-    expect(xml).toContain('TAKWIM TAHUNAN ' + d.sekolah.tahun_semasa)
+    expect(xml).toContain('TAKWIM JANUARI ' + d.sekolah.tahun_semasa)
     expect(xml).toContain('Mesyuarat Agung PIBG')
     expect(xml).toContain('Hari Keputeraan Sultan Perak')
   }, 30000)
