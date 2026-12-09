@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { BookOpen, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Download, FileDown, Loader2, Pencil, Plus, Printer, Settings2, Trash2, Umbrella } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { BookOpen, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Download, FileDown, Loader2, Maximize2, Minimize2, Pencil, Plus, Printer, Settings2, Trash2, Umbrella } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
@@ -24,6 +24,14 @@ export default function Takwim() {
   const [borang, setBorang] = useState<Partial<T> | null>(null)
   const [urusKal, setUrusKal] = useState(false)
   const [sibuk, setSibuk] = useState<string | null>(null)
+  const [besar, setBesar] = useState(false)
+  useEffect(() => {
+    if (!besar) return
+    const kekunci = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.fixed.z-50')) setBesar(false) }
+    window.addEventListener('keydown', kekunci)
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', kekunci); document.body.style.overflow = '' }
+  }, [besar])
 
   const d = k?.data
   const tahun = d?.sekolah.tahun_semasa ?? new Date().getFullYear()
@@ -49,6 +57,15 @@ export default function Takwim() {
     setSibuk('excel')
     try { await keExcelTakwim(d.sekolah.nama, tahun, binaBulanTakwim(tahun, hari, takwim, bidang), bidang) } finally { setSibuk(null) }
   }
+  const navBulan = (
+    <div className="flex items-center gap-1 overflow-x-auto">
+      <button onClick={() => setBulan((b) => Math.max(0, b - 1))} className="p-1.5 rounded-full hover:bg-navy-100 text-navy-500"><ChevronLeft size={16} /></button>
+      {BULAN.map((n, i) => (
+        <button key={n} onClick={() => setBulan(i)} className={`rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${bulan === i ? 'bg-brand-500 text-white' : 'text-navy-600 hover:bg-navy-100'}`}>{n.slice(0, 3)}</button>
+      ))}
+      <button onClick={() => setBulan((b) => Math.min(11, b + 1))} className="p-1.5 rounded-full hover:bg-navy-100 text-navy-500"><ChevronRight size={16} /></button>
+    </div>
+  )
   const tambah = (tarikh: string, bidang_id: string | null) => setBorang({ tarikh, bidang_id: bidang_id ?? bidangBoleh[0]?.id ?? null, aktiviti: '' })
 
   return (
@@ -88,15 +105,8 @@ export default function Takwim() {
             <button key={v} onClick={() => setPaparan(v)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${paparan === v ? 'bg-navy-900 text-white' : 'text-navy-600 hover:bg-navy-50'}`}>{l}</button>
           ))}
         </div>
-        {paparan === 'bulan' && (
-          <div className="flex items-center gap-1 overflow-x-auto">
-            <button onClick={() => setBulan((b) => Math.max(0, b - 1))} className="p-1.5 rounded-full hover:bg-navy-100 text-navy-500"><ChevronLeft size={16} /></button>
-            {BULAN.map((n, i) => (
-              <button key={n} onClick={() => setBulan(i)} className={`rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${bulan === i ? 'bg-brand-500 text-white' : 'text-navy-600 hover:bg-navy-100'}`}>{n.slice(0, 3)}</button>
-            ))}
-            <button onClick={() => setBulan((b) => Math.min(11, b + 1))} className="p-1.5 rounded-full hover:bg-navy-100 text-navy-500"><ChevronRight size={16} /></button>
-          </div>
-        )}
+        {paparan === 'bulan' && navBulan}
+        {paparan === 'bulan' && <button onClick={() => setBesar(true)} className="btn-garis text-sm" title="Paparan besar untuk mengisi takwim"><Maximize2 size={15} /> Paparan besar</button>}
         <Petunjuk />
       </div>
 
@@ -105,6 +115,20 @@ export default function Takwim() {
         : paparan === 'bulan'
         ? <JadualBulan bulan={bulan} hari={hari} takwim={takwim} bidang={bidang} bolehIsi={bolehIsi} tambah={tambah} sunting={setBorang} />
         : <KalendarTahun tahun={tahun} hari={hari} takwim={takwim} pilih={(b) => { setBulan(b); setPaparan('bulan') }} />}
+
+      {besar && paparan === 'bulan' && (
+        <div className="fixed inset-0 z-40 bg-slate-100 flex flex-col p-3 sm:p-4 gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-extrabold mr-2">Takwim {BULAN[bulan]} {tahun}</h2>
+            {navBulan}
+            <div className="ml-auto flex gap-2">
+              {bidangBoleh.length > 0 && <button onClick={() => tambah(hari.find((h) => h.status === 'sekolah' && Number(h.tarikh.slice(5, 7)) === bulan + 1)?.tarikh ?? `${tahun}-${String(bulan + 1).padStart(2, '0')}-01`, null)} className="btn-utama"><Plus size={16} /> Aktiviti</button>}
+              <button onClick={() => setBesar(false)} className="btn-garis"><Minimize2 size={16} /> Tutup paparan besar</button>
+            </div>
+          </div>
+          <JadualBulan besar bulan={bulan} hari={hari} takwim={takwim} bidang={bidang} bolehIsi={bolehIsi} tambah={tambah} sunting={setBorang} />
+        </div>
+      )}
 
       {borang && <BorangAktiviti a={borang} tutup={() => setBorang(null)} bidang={bidang} bolehIsi={bolehIsi} hari={hari} tahun={tahun} />}
       {urusKal && <UrusKalendar tutup={() => setUrusKal(false)} tahun={tahun} lalai={lalai?.entri ?? null} />}
@@ -123,22 +147,22 @@ function Petunjuk() {
 }
 
 // ───────────────────────── Paparan bulanan (jadual) ─────────────────────────
-function JadualBulan({ bulan, hari, takwim, bidang, bolehIsi, tambah, sunting }: {
-  bulan: number; hari: InfoHari[]; takwim: T[]; bidang: { id: string; nama: string; warna: string }[]
+function JadualBulan({ besar = false, bulan, hari, takwim, bidang, bolehIsi, tambah, sunting }: {
+  besar?: boolean; bulan: number; hari: InfoHari[]; takwim: T[]; bidang: { id: string; nama: string; warna: string }[]
   bolehIsi: (b: string | null) => boolean; tambah: (t: string, b: string | null) => void; sunting: (a: T) => void
 }) {
   const baris = hari.filter((h) => Number(h.tarikh.slice(5, 7)) === bulan + 1)
   const kep = 'border-b border-r border-navy-200 px-2 py-2 text-[10px] font-black uppercase tracking-wider'
   const sel = 'border-b border-r border-navy-100 px-2 py-1 align-top'
   return (
-    <div className="kad overflow-auto max-h-[calc(100vh-17rem)]">
-      <table className="text-[12px] border-separate border-spacing-0 min-w-full">
+    <div className={`kad overflow-auto ${besar ? 'flex-1 min-h-0' : 'max-h-[calc(100vh-17rem)]'}`}>
+      <table className={`${besar ? 'text-[14px]' : 'text-[12px]'} border-separate border-spacing-0 min-w-full`}>
         <thead className="sticky top-0 z-20">
           <tr>
             <th className={`${kep} bg-navy-900 text-white w-14`}>Tarikh</th>
             <th className={`${kep} bg-navy-900 text-white w-28 text-left`}>Hari</th>
             <th className={`${kep} bg-navy-900 text-white w-16`}>Minggu</th>
-            {bidang.map((b) => { const w = WARNA_BIDANG[b.warna] ?? WARNA_BIDANG.slate; return <th key={b.id} className={`${kep} ${w.bg} ${w.teks} min-w-[13rem]`}>{b.nama}</th> })}
+            {bidang.map((b) => { const w = WARNA_BIDANG[b.warna] ?? WARNA_BIDANG.slate; return <th key={b.id} className={`${kep} ${w.bg} ${w.teks} ${besar ? 'min-w-[17rem]' : 'min-w-[13rem]'}`}>{b.nama}</th> })}
           </tr>
         </thead>
         <tbody>
@@ -147,8 +171,6 @@ function JadualBulan({ bulan, hari, takwim, bidang, bolehIsi, tambah, sunting }:
             const latar = w ? w.bg : h.status === 'hujung' || h.status === 'luar' ? 'bg-slate-50' : 'bg-white'
             const pudar = h.status === 'hujung' || h.status === 'luar'
             const sel_ = bidang.map((b) => aktivitiPada(takwim, h.tarikh, b.id))
-            const kosong = sel_.every((x) => !x.length)
-            const tutupCuti = kosong && h.status !== 'sekolah' && h.label.length > 0
             return (
               <tr key={h.tarikh} className={`group ${latar} ${h.awalMinggu ? '[&>td]:border-t-2 [&>td]:border-t-navy-200' : ''}`}>
                 <td className={`${sel} text-center font-bold ${pudar ? 'text-navy-300' : 'text-navy-800'}`}>{Number(h.tarikh.slice(8))}</td>
@@ -157,22 +179,17 @@ function JadualBulan({ bulan, hari, takwim, bidang, bolehIsi, tambah, sunting }:
                   {h.awalMinggu && <span className="inline-block rounded-md bg-navy-900 text-white text-[10px] font-black px-1.5 py-0.5">M{h.minggu}</span>}
                   {h.hariKe && <div className="text-[9px] text-navy-400 leading-tight mt-0.5" title="Hari persekolahan ke-">H{h.hariKe}</div>}
                 </td>
-                {tutupCuti ? (
-                  <td colSpan={bidang.length} className={`${sel} text-center font-bold ${w?.teks ?? 'text-navy-400'} cursor-default`}
-                    onDoubleClick={() => bolehIsi(null) && tambah(h.tarikh, null)}>
-                    {h.label.join(' · ')}
-                  </td>
-                ) : bidang.map((b, i) => {
+                {bidang.map((b, i) => {
                   const isi = sel_[i], bol = bolehIsi(b.id)
                   return (
-                    <td key={b.id} className={`${sel} relative`}>
+                    <td key={b.id} className={`${sel} relative ${besar ? 'h-12 pr-6' : ''}`}>
                       {i === 0 && h.label.length > 0 && <div className={`text-[10px] font-bold mb-0.5 ${w?.teks ?? 'text-lime-700'}`}>{h.label.join(' · ')}</div>}
                       {isi.map((a) => (
                         <button key={a.id} disabled={!bol} onClick={() => sunting(a)} className="block w-full text-left leading-snug py-0.5 enabled:hover:text-brand-700">
                           <span className="text-navy-300 mr-1">•</span>{teksAktiviti(a, h.tarikh)}
                         </button>
                       ))}
-                      {bol && <button onClick={() => tambah(h.tarikh, b.id)} title="Tambah aktiviti" className="absolute right-1 top-1 opacity-0 group-hover:opacity-100 rounded p-0.5 text-navy-400 hover:bg-brand-100 hover:text-brand-700"><Plus size={12} /></button>}
+                      {bol && <button onClick={() => tambah(h.tarikh, b.id)} title="Tambah aktiviti" className={`absolute right-1 top-1 ${besar ? 'opacity-40' : 'opacity-0'} group-hover:opacity-100 rounded p-0.5 text-navy-400 hover:bg-brand-100 hover:text-brand-700`}><Plus size={besar ? 14 : 12} /></button>}
                     </td>
                   )
                 })}
