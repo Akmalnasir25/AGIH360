@@ -154,14 +154,18 @@ function JadualBulan({ besar = false, bulan, hari, takwim, bidang, bolehIsi, tam
   const baris = hari.filter((h) => Number(h.tarikh.slice(5, 7)) === bulan + 1)
   const kep = 'border-b border-r border-navy-200 px-2 py-2 text-[10px] font-black uppercase tracking-wider'
   const sel = 'border-b border-r border-navy-100 px-2 py-1 align-top'
+  // Lajur tarikh/hari/minggu kekal di kiri semasa skrol ke kanan
+  const L1 = 'sticky left-0 w-14 min-w-[3.5rem] max-w-[3.5rem]'
+  const L2 = 'sticky left-[3.5rem] w-24 min-w-[6rem] max-w-[6rem]'
+  const L3 = 'sticky left-[9.5rem] w-16 min-w-[4rem] max-w-[4rem] shadow-[2px_0_0_0_rgb(203_213_225)]'
   return (
     <div className={`kad overflow-auto ${besar ? 'flex-1 min-h-0' : 'max-h-[calc(100vh-17rem)]'}`}>
       <table className={`${besar ? 'text-[14px]' : 'text-[12px]'} border-separate border-spacing-0 min-w-full`}>
         <thead className="sticky top-0 z-20">
           <tr>
-            <th className={`${kep} bg-navy-900 text-white w-14`}>Tarikh</th>
-            <th className={`${kep} bg-navy-900 text-white w-28 text-left`}>Hari</th>
-            <th className={`${kep} bg-navy-900 text-white w-16`}>Minggu</th>
+            <th className={`${kep} ${L1} z-30 bg-navy-900 text-white`}>Tarikh</th>
+            <th className={`${kep} ${L2} z-30 bg-navy-900 text-white text-left`}>Hari</th>
+            <th className={`${kep} ${L3} z-30 bg-navy-900 text-white`}>Minggu</th>
             {bidang.map((b) => { const w = WARNA_BIDANG[b.warna] ?? WARNA_BIDANG.slate; return <th key={b.id} className={`${kep} ${w.bg} ${w.teks} ${besar ? 'min-w-[17rem]' : 'min-w-[13rem]'}`}>{b.nama}</th> })}
           </tr>
         </thead>
@@ -173,9 +177,9 @@ function JadualBulan({ besar = false, bulan, hari, takwim, bidang, bolehIsi, tam
             const sel_ = bidang.map((b) => aktivitiPada(takwim, h.tarikh, b.id))
             return (
               <tr key={h.tarikh} className={`group ${latar} ${h.awalMinggu ? '[&>td]:border-t-2 [&>td]:border-t-navy-200' : ''}`}>
-                <td className={`${sel} text-center font-bold ${pudar ? 'text-navy-300' : 'text-navy-800'}`}>{Number(h.tarikh.slice(8))}</td>
-                <td className={`${sel} ${pudar ? 'text-navy-300' : ''}`}>{HARI[h.hari]}</td>
-                <td className={`${sel} text-center`}>
+                <td className={`${sel} ${L1} z-10 ${latar} text-center font-bold ${pudar ? 'text-navy-300' : 'text-navy-800'}`}>{Number(h.tarikh.slice(8))}</td>
+                <td className={`${sel} ${L2} z-10 ${latar} ${pudar ? 'text-navy-300' : ''}`}>{HARI[h.hari]}</td>
+                <td className={`${sel} ${L3} z-10 ${latar} text-center`}>
                   {h.awalMinggu && <span className="inline-block rounded-md bg-navy-900 text-white text-[10px] font-black px-1.5 py-0.5">M{h.minggu}</span>}
                   {h.hariKe && <div className="text-[9px] text-navy-400 leading-tight mt-0.5" title="Hari persekolahan ke-">H{h.hariKe}</div>}
                 </td>
