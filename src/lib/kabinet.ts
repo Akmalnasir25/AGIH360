@@ -1,4 +1,4 @@
-import type { Konteks } from './indeks'
+import { LABEL_STATUS, type Konteks, type StatusBeban } from './indeks'
 import type { Bidang, Guru } from './types'
 
 /**
@@ -31,6 +31,9 @@ export interface BarisKabinet {
   /** bidang_id → sel */
   sel: Map<string, SelKabinet>
   jumlah: number
+  /** Status beban (Terbeban / Seimbang / Kurang …) & indeks — null bagi staf / tidak dikira */
+  beban: StatusBeban | null
+  indeks: number | null
 }
 
 export const sesiGuru = (g: Guru) => /sesi\s+petang/i.test(g.tag ?? '') ? 'Petang' : /sesi\s+pagi/i.test(g.tag ?? '') ? 'Pagi' : ''
@@ -61,7 +64,7 @@ export function binaKabinet(k: Konteks, opsyen: { termasukStaf?: boolean } = {})
         jumlah++
       }
       for (const c of sel.values()) { c.ketua.sort(susunJK); c.su.sort(susunJK); c.ajk.sort(susunJK) }
-      return { g, gred: g.gred_id ? gred.get(g.gred_id) ?? '' : '', sesi: sesiGuru(g), subjek: pecahSubjek(g.kepakaran), sel, jumlah }
+      return { g, gred: g.gred_id ? gred.get(g.gred_id) ?? '' : '', sesi: sesiGuru(g), subjek: pecahSubjek(g.kepakaran), sel, jumlah, beban: k.hasil.get(g.id)?.status ?? null, indeks: k.hasil.get(g.id)?.indeks ?? null }
     })
     .sort((a, b) => (a.sesi || 'z').localeCompare(b.sesi || 'z') || a.g.nama.localeCompare(b.g.nama, 'ms'))
   return { bidang, baris }
@@ -84,8 +87,8 @@ export async function keExcelKabinet(namaSekolah: string, tahun: number, bidang:
 
   // ── Helaian TUGAS
   const ws = wb.addWorksheet('TUGAS', { views: [{ state: 'frozen', xSplit: 2, ySplit: 5 }], pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
-  const bilLajur = 2 + bidang.length * 3 + 3
-  ws.columns = [{ width: 5 }, { width: 38 }, ...bidang.flatMap(() => [{ width: 24 }, { width: 24 }, { width: 9 }]), { width: 9 }, { width: 8 }, { width: 10 }]
+  const bilLajur = 2 + bidang.length * 3 + 4
+  ws.columns = [{ width: 5 }, { width: 38 }, ...bidang.flatMap(() => [{ width: 24 }, { width: 24 }, { width: 9 }]), { width: 9 }, { width: 8 }, { width: 10 }, { width: 16 }]
   ws.mergeCells(1, 1, 1, bilLajur)
   ws.getCell(1, 1).value = `KABINET ${tahun} — ${namaSekolah.toUpperCase()}`
   ws.getCell(1, 1).font = { bold: true, size: 14 }
@@ -111,7 +114,7 @@ export async function keExcelKabinet(namaSekolah: string, tahun: number, bidang:
     })
   })
   const akhir = 3 + bidang.length * 3
-  ;[['JUMLAH TUGAS', 0], ['SESI', 1], ['GRED', 2]].forEach(([t, o]) => { ws.mergeCells(r3, akhir + (o as number), r4 + 1, akhir + (o as number)); kepala(r3, akhir + (o as number), t as string) })
+  ;[['JUMLAH TUGAS', 0], ['SESI', 1], ['GRED', 2], ['BEBAN', 3]].forEach(([t, o]) => { ws.mergeCells(r3, akhir + (o as number), r4 + 1, akhir + (o as number)); kepala(r3, akhir + (o as number), t as string) })
   for (let c = 1; c <= bilLajur; c++) for (const r of [r3, r4, r4 + 1]) ws.getCell(r, c).border = kotak
   ws.getRow(r4).height = 18; ws.getRow(r4 + 1).height = 18
 
@@ -121,7 +124,7 @@ export async function keExcelKabinet(namaSekolah: string, tahun: number, bidang:
       const s = b.sel.get(bd.id)!
       nilai.push(s.ketua.join('\n'), s.su.join('\n'), s.ajk.length || '')
     }
-    nilai.push(b.jumlah, b.sesi, b.gred)
+    nilai.push(b.jumlah, b.sesi, b.gred, b.beban ? `${LABEL_STATUS[b.beban]}${b.indeks != null && b.beban !== 'dikecualikan' ? ` (${b.indeks.toFixed(2)})` : ''}` : '')
     const row = ws.addRow(nilai)
     row.eachCell({ includeEmpty: true }, (c, n) => {
       c.border = kotak; c.font = { size: 10 }

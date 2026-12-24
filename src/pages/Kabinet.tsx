@@ -3,7 +3,7 @@ import { FileDown, Loader2, Plus, RefreshCw, Search, UserMinus, UserPlus, Wand2,
 import { AutoAgih } from '../components/AutoAgih'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
-import { Modal, TITIK_STATUS, WARNA_BIDANG, useSahkan } from '../components/ui'
+import { CipStatus, Modal, TITIK_STATUS, WARNA_BIDANG, useSahkan } from '../components/ui'
 import { PilihGuru } from '../components/PilihGuru'
 import { binaKabinet, keExcelKabinet, kelasPeranan, namaPendekJK, type KelasPeranan } from '../lib/kabinet'
 import { boleh } from '../lib/kuasa'
@@ -101,6 +101,7 @@ export default function Kabinet() {
                 <th rowSpan={2} className={`${kep} bg-navy-900 text-white`}>Jumlah</th>
                 <th rowSpan={2} className={`${kep} bg-navy-900 text-white`}>Sesi</th>
                 <th rowSpan={2} className={`${kep} bg-navy-900 text-white`}>Gred</th>
+                <th rowSpan={2} className={`${kep} bg-navy-900 text-white`}>Beban</th>
               </tr>
               <tr>
                 {bidang.flatMap((b) => { const w = WARNA_BIDANG[b.warna] ?? WARNA_BIDANG.slate; return [
@@ -130,6 +131,7 @@ export default function Kabinet() {
                     <td className={`${sel} text-center font-bold`}>{b.jumlah}</td>
                     <td className={`${sel} text-center text-navy-500`}>{b.sesi}</td>
                     <td className={`${sel} text-center whitespace-nowrap text-navy-500`}>{b.gred}</td>
+                    <td className={`${sel} text-center whitespace-nowrap`}>{b.beban && <span className="inline-flex items-center gap-1.5"><CipStatus s={b.beban} />{b.indeks != null && b.beban !== 'dikecualikan' && <span className="font-mono text-[11px] text-navy-500">{b.indeks.toFixed(2)}</span>}</span>}</td>
                   </tr>
                 )
               })}
