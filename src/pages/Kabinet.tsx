@@ -69,7 +69,7 @@ export default function Kabinet() {
         </div>
         <div className="flex rounded-full bg-white border border-navy-200 p-1">
           {(['semua', 'Pagi', 'Petang'] as const).map((v) => (
-            <button key={v} onClick={() => setSesi(v)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${sesi === v ? 'bg-brand-500 text-white' : 'text-navy-600 hover:bg-navy-50'}`}>{v === 'semua' ? 'Semua sesi' : `Sesi ${v}`}</button>
+            <button key={v} onClick={() => setSesi(v)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${sesi === v ? 'bg-brand-500 text-white' : 'text-navy-600 hover:bg-navy-50'}`}>{v === 'semua' ? 'Semua sesi' : `Sesi ${v}`} <span className="opacity-60">{v === 'semua' ? kab.baris.length : kab.baris.filter((b) => b.sesi === v).length}</span></button>
           ))}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">

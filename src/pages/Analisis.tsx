@@ -9,6 +9,7 @@ import { STATUS_KUNCI } from '../lib/stor'
 import { SejarahGuru, teksTugas } from '../components/SejarahGuru'
 import { JENIS_LUAR } from './TugasLuar'
 import { LABEL_STATUS, type StatusBeban } from '../lib/indeks'
+import { sesiGuru } from '../lib/kabinet'
 
 type Isih = 'indeks' | 'nama' | 'skor' | 'masa'
 
@@ -18,6 +19,7 @@ export default function Analisis() {
   const status = (qs.get('status') as StatusBeban | null) ?? null
   const [cari, setCari] = useState('')
   const [isih, setIsih] = useState<Isih>('indeks')
+  const sesi = (qs.get('sesi') as 'Pagi' | 'Petang' | null) ?? null
   const guruBuka = qs.get('guru')
 
   const baris = useMemo(() => {
@@ -26,6 +28,7 @@ export default function Analisis() {
     return k.data.guru
       .filter((g) => k.hasil.has(g.id))
       .map((g) => ({ g, h: k.hasil.get(g.id)!, bil: (k.lantikanGuru.get(g.id) ?? []).length, gred: g.gred_id ? gred.get(g.gred_id) : '' }))
+      .filter((r) => !sesi || sesiGuru(r.g) === sesi)
       .filter((r) => !status || r.h.status === status)
       .filter((r) => !cari || r.g.nama.toLowerCase().includes(cari.toLowerCase()))
       .sort((a, b) =>
@@ -33,11 +36,14 @@ export default function Analisis() {
         : isih === 'skor' ? b.h.skor - a.h.skor
         : isih === 'masa' ? b.h.masaLaras - a.h.masaLaras
         : (a.h.status === 'dikecualikan' ? 1 : 0) - (b.h.status === 'dikecualikan' ? 1 : 0) || b.h.indeks - a.h.indeks)
-  }, [k, status, cari, isih])
+  }, [k, status, sesi, cari, isih])
 
   if (!k) return null
   const t = k.data.tetapan
   const setStatus = (s: string | null) => { if (s) qs.set('status', s); else qs.delete('status'); setQs(qs) }
+  const setSesi = (s: string | null) => { if (s) qs.set('sesi', s); else qs.delete('sesi'); setQs(qs) }
+  const guruSesi = (id: string) => { const g = k.data.guru.find((x) => x.id === id); return !sesi || (!!g && sesiGuru(g) === sesi) }
+  const hasilSesi = [...k.hasil.entries()].filter(([id]) => guruSesi(id)).map(([, h]) => h)
 
   return (
     <div className="animate-naik">
@@ -46,13 +52,19 @@ export default function Analisis() {
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <div className="flex flex-wrap gap-1.5">
           {[null, 'terbeban', 'seimbang', 'kurang', 'tiada_tugas', 'dikecualikan'].map((s) => {
-            const n = s ? [...k.hasil.values()].filter((h) => h.status === s).length : k.hasil.size
+            const n = s ? hasilSesi.filter((h) => h.status === s).length : hasilSesi.length
             return (
               <button key={s ?? 'semua'} onClick={() => setStatus(s)}
                 className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${status === s ? 'bg-navy-900 text-white' : 'bg-white border border-navy-200 text-navy-600 hover:bg-navy-50'}`}>
                 {s ? LABEL_STATUS[s as StatusBeban] : 'Semua'} <span className="opacity-60">{n}</span>
               </button>
             )
+          })}
+        </div>
+        <div className="flex rounded-full bg-white border border-navy-200 p-1">
+          {([null, 'Pagi', 'Petang'] as const).map((v) => {
+            const n = v ? k.data.guru.filter((g) => k.hasil.has(g.id) && sesiGuru(g) === v).length : k.hasil.size
+            return <button key={v ?? 'semua'} onClick={() => setSesi(v)} className={`rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap ${sesi === v ? 'bg-brand-500 text-white' : 'text-navy-600 hover:bg-navy-50'}`}>{v ? `Sesi ${v}` : 'Semua sesi'} <span className="opacity-60">{n}</span></button>
           })}
         </div>
         <div className="relative ml-auto w-full sm:w-60">

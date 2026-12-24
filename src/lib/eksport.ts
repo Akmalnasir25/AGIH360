@@ -504,6 +504,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
     takwim.forEach((m, mi) => {
       if (mi > 0) anak.push(new Paragraph({ children: [new PageBreak()] }))
       anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { after: 100 }, children: [new TextRun({ text: `${babAm}.${seksyenAm.length + mi + 1}  TAKWIM ${m.nama.toUpperCase()} ${s.tahun_semasa}`, color: w })] }))
+      if (m.tema) anak.push(new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: 'Tema / Program: ', bold: true, size: 20 }), new TextRun({ text: m.tema.replace(/\n+/g, ' · '), bold: true, italics: true, size: 20, color: w })] }))
       anak.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [

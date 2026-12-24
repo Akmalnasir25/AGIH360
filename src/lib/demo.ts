@@ -215,8 +215,9 @@ export class StorDemo implements Stor {
     const peta: Record<NamaJadual, keyof DataSekolah> = {
       guru: 'guru', jawatankuasa: 'jawatankuasa', slot: 'slot', tahap: 'tahap', peranan_jk: 'peranan', tempoh: 'tempoh',
       gred: 'gred', bidang: 'bidang', tugas_luar: 'tugasLuar', maklum_balas: 'maklumBalas', buku_seksyen: 'buku',
-      takwim: 'takwim', takwim_kalendar: 'kalendar',
+      takwim: 'takwim', takwim_kalendar: 'kalendar', takwim_bulan: 'takwimBulan',
     }
+    if (j === 'takwim_bulan') this.d.takwimBulan ??= []
     return this.d[peta[j]] as unknown as { id: string }[]
   }
   private snap(slotId: string) {

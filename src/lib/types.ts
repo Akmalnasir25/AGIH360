@@ -104,6 +104,8 @@ export interface LogAudit { id: string | number; masa: string; pengguna: string 
 export interface SeksyenBuku { id: string; tajuk: string; isi: string | null; imej: string | null; susunan: number; /** null = Bahagian A; selainnya bab bidang tersebut */ bidang_id?: string | null; /** 'am' = Bab Maklumat Am (bab terakhir) */ bab?: string | null }
 
 /** Aktiviti takwim — satu baris setiap aktiviti, ikut bidang (lajur takwim). */
+/** Tema / program bulanan takwim (cth. "Bulan Bahasa"), bulan = 1..12. */
+export interface TakwimBulan { id: string; tahun: number; bulan: number; tema: string }
 export interface Takwim { id: string; tahun: number; tarikh: string; tarikh_tamat: string | null; bidang_id: string | null; aktiviti: string; susunan: number }
 /** Jenis hari khas kalendar: penggal (julat hari persekolahan), cuti, atau ganti (hari sekolah ganti). */
 export type JenisKalendar = 'penggal' | 'cuti_sekolah' | 'cuti_tambahan' | 'cuti_umum' | 'cuti_negeri' | 'cuti_peristiwa' | 'hari_sekolah'
@@ -133,4 +135,6 @@ export interface DataSekolah {
   /** Takwim tahun semasa (kosong jika jadual belum wujud) */
   takwim: Takwim[]
   kalendar: KalendarHari[]
+  /** Tema / program bulanan (kosong jika jadual belum wujud — migrasi 016) */
+  takwimBulan?: TakwimBulan[]
 }

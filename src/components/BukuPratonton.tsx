@@ -12,7 +12,7 @@ export function takwimBuku(d: DataSekolah, reka: RekaBuku): BulanTakwim[] | null
   const tahun = d.sekolah.tahun_semasa
   if (reka.takwim === false || !adaTakwim(d.kalendar ?? [], d.takwim ?? [], tahun)) return null
   const bidang = [...d.bidang].sort((a, b) => a.susunan - b.susunan)
-  return binaBulanTakwim(tahun, binaHari(tahun, d.kalendar, kumpulanNegeri(d.sekolah.negeri)), d.takwim.filter((a) => a.tahun === tahun), bidang)
+  return binaBulanTakwim(tahun, binaHari(tahun, d.kalendar, kumpulanNegeri(d.sekolah.negeri)), d.takwim.filter((a) => a.tahun === tahun), bidang, d.takwimBulan ?? [])
 }
 
 const X: CSSProperties = { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }
@@ -129,6 +129,7 @@ function binaBlokTakwim(b: BahagianBuku, bulan: BulanTakwim[], bidang: { id: str
     out.push({ key: kepala, kod, baru: mi > 0, el: (
       <div>
         <TajukSub kod={kod} tajuk={m.nama} w={b.warna} kanan={<span className="text-[10px] font-semibold text-slate-500">{sek} hari persekolahan</span>} />
+        {m.tema && <p className="mb-1 text-[10px] font-bold"><span className="text-slate-500">Tema / Program: </span><span className="italic" style={{ color: hex(b.warna) }}>{m.tema.replace(/\n+/g, ' · ')}</span></p>}
         <table className="w-full table-fixed border-collapse text-[9px]">{lajur}<thead><tr className="text-white" style={X}>
           {['Tarikh', 'Hari', 'Mgu'].map((t) => <th key={t} className="px-1 py-1 text-center" style={{ background: hex(b.warna), ...X }}>{t}</th>)}
           {bidang.map((x) => <th key={x.id} className="px-1 py-1 text-center uppercase" style={{ background: hex(warnaBidang(x.id)), ...X }}>{x.nama}</th>)}

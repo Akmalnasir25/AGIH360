@@ -1,4 +1,4 @@
-import type { Bidang, JenisKalendar, KalendarHari, Takwim } from './types'
+import type { Bidang, JenisKalendar, KalendarHari, Takwim, TakwimBulan } from './types'
 
 /**
  * Takwim Tahunan AGIH360
@@ -191,11 +191,11 @@ export const WARNA_JENIS: Record<JenisKalendar, { label: string; bg: string; tek
 
 // ───────────────────────── Data untuk Buku / eksport ─────────────────────────
 export interface BarisTakwim { info: InfoHari; sel: string[][] }  // sel[i] = aktiviti bagi lajur bidang i
-export interface BulanTakwim { bulan: number; nama: string; baris: BarisTakwim[] }
+export interface BulanTakwim { bulan: number; nama: string; baris: BarisTakwim[]; tema?: string }
 
-export function binaBulanTakwim(tahun: number, hari: InfoHari[], takwim: Takwim[], bidang: Bidang[]): BulanTakwim[] {
+export function binaBulanTakwim(tahun: number, hari: InfoHari[], takwim: Takwim[], bidang: Bidang[], temaBulan: TakwimBulan[] = []): BulanTakwim[] {
   return BULAN.map((nama, bulan) => ({
-    bulan, nama,
+    bulan, nama, tema: temaBulan.find((t) => t.tahun === tahun && t.bulan === bulan + 1)?.tema || undefined,
     baris: hari.filter((h) => Number(h.tarikh.slice(5, 7)) === bulan + 1 && h.tarikh.startsWith(String(tahun)))
       .map((info) => ({ info, sel: bidang.map((b) => aktivitiPada(takwim, info.tarikh, b.id).map((a) => teksAktiviti(a, info.tarikh))) })),
   }))
@@ -220,6 +220,7 @@ export async function keExcelTakwim(namaSekolah: string, tahun: number, bulan: B
     ws.mergeCells(1, 1, 1, n); ws.getCell(1, 1).value = `TAKWIM TAHUNAN ${namaSekolah.toUpperCase()} SESI ${tahun}`
     ws.getCell(1, 1).font = { bold: true, size: 14 }; ws.getCell(1, 1).alignment = { horizontal: 'center' }
     ws.mergeCells(2, 1, 2, n); ws.getCell(2, 1).value = b.nama.toUpperCase(); ws.getCell(2, 1).font = { bold: true, size: 12 }
+    if (b.tema) { ws.mergeCells(3, 1, 3, n); ws.getCell(3, 1).value = `TEMA / PROGRAM: ${b.tema.replace(/\n+/g, ' · ')}`; ws.getCell(3, 1).font = { bold: true, italic: true, size: 11, color: { argb: 'FF9A3412' } } }
     const kep = ws.getRow(4)
     kep.values = ['TARIKH', 'HARI', 'MINGGU', 'CUTI / CATATAN', ...bidang.map((x) => x.nama.toUpperCase())]
     kep.eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } }; c.border = kotak; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true } })

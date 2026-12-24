@@ -67,7 +67,7 @@ export class StorSupabase implements Stor {
     const sekolah = semak(await c.from('sekolah').select('*').eq('id', id).single()) as DataSekolah['sekolah']
     const tahun = sekolah.tahun_semasa
     this.tahunCache = tahun
-    const [tetapan, tahap, peranan, tempoh, gred, bidang, guru, jawatankuasa, slot, lantikan, tugasLuar, kelulusan, log, maklumBalas, buku, takwim, kalendar] = await Promise.all([
+    const [tetapan, tahap, peranan, tempoh, gred, bidang, guru, jawatankuasa, slot, lantikan, tugasLuar, kelulusan, log, maklumBalas, buku, takwim, kalendar, takwimBulan] = await Promise.all([
       c.from('tetapan').select('*').eq('school_id', id).single(),
       c.from('tahap').select('id,nama,faktor,susunan').eq('school_id', id).order('susunan'),
       c.from('peranan_jk').select('id,nama,berat,susunan').eq('school_id', id).order('susunan'),
@@ -89,6 +89,7 @@ export class StorSupabase implements Stor {
         () => c.from('buku_seksyen').select('id,tajuk,isi,imej,susunan,bidang_id').eq('school_id', id).order('susunan')),
       semuaBaris(() => c.from('takwim').select('id,tahun,tarikh,tarikh_tamat,bidang_id,aktiviti,susunan').eq('school_id', id).eq('tahun', tahun).order('tarikh').order('id')),
       c.from('takwim_kalendar').select('id,tahun,tarikh_mula,tarikh_tamat,nama,jenis').eq('school_id', id).eq('tahun', tahun).order('tarikh_mula'),
+      c.from('takwim_bulan').select('id,tahun,bulan,tema').eq('school_id', id).eq('tahun', tahun).order('bulan'),
     ])
     const num = <T extends Record<string, unknown>>(rows: T[] | null, keys: string[]) =>
       (rows ?? []).map((r) => { const o: Record<string, unknown> = { ...r }; keys.forEach((k) => (o[k] = Number(o[k]))); return o as T })
@@ -113,6 +114,7 @@ export class StorSupabase implements Stor {
       // Toleran: jadual takwim mungkin belum wujud (migrasi 013)
       takwim: takwim.error ? [] : (takwim.data ?? []),
       kalendar: kalendar.error ? [] : (kalendar.data ?? []),
+      takwimBulan: takwimBulan.error ? [] : (takwimBulan.data ?? []),
     } as DataSekolah
   }
 

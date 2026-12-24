@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Download, FileDown, Loader2, Maximize2, Minimize2, Pencil, Plus, Printer, Settings2, Trash2, Umbrella } from 'lucide-react'
+import { BookOpen, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Download, Sparkles, FileDown, Loader2, Maximize2, Minimize2, Pencil, Plus, Printer, Settings2, Trash2, Umbrella } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAplikasi } from '../context/Aplikasi'
 import { TajukHalaman } from '../components/Kerangka'
@@ -9,7 +9,7 @@ import {
   BULAN, HARI, WARNA_JENIS, aktivitiPada, julatTarikh, keExcelMinggu, senaraiMinggu, binaBulanTakwim, binaHari, formatTarikh, kalendarLalai, keExcelTakwim, kumpulanNegeri, ringkasTakwim, teksAktiviti,
   type InfoHari, type Kumpulan,
 } from '../lib/takwim'
-import type { JenisKalendar, KalendarHari, Takwim as T } from '../lib/types'
+import type { JenisKalendar, KalendarHari, Takwim as T, TakwimBulan } from '../lib/types'
 
 type Paparan = 'bulan' | 'tahun' | 'minggu'
 
@@ -40,6 +40,8 @@ export default function Takwim() {
   const hari = useMemo(() => (d ? binaHari(tahun, d.kalendar, kump) : []), [d, tahun, kump])
   const ring = useMemo(() => ringkasTakwim(hari), [hari])
   const takwim = useMemo(() => (d ? d.takwim.filter((a) => a.tahun === tahun) : []), [d, tahun])
+  const temaBulan = useMemo(() => (d?.takwimBulan ?? []).filter((t) => t.tahun === tahun), [d, tahun])
+  const [suntingTema, setSuntingTema] = useState<number | null>(null)
 
   if (!k || !d) return null
   const bolehIsi = (bid: string | null) => boleh(peranan, 'takwim', bid, bidangSaya)
@@ -55,7 +57,7 @@ export default function Takwim() {
   }
   const eksport = async () => {
     setSibuk('excel')
-    try { await keExcelTakwim(d.sekolah.nama, tahun, binaBulanTakwim(tahun, hari, takwim, bidang), bidang) } finally { setSibuk(null) }
+    try { await keExcelTakwim(d.sekolah.nama, tahun, binaBulanTakwim(tahun, hari, takwim, bidang, temaBulan), bidang) } finally { setSibuk(null) }
   }
   const navBulan = (
     <div className="flex items-center gap-1 overflow-x-auto">
@@ -113,8 +115,8 @@ export default function Takwim() {
       {paparan === 'minggu'
         ? <SenaraiMinggu nama={d.sekolah.nama} tahun={tahun} hari={hari} kalendar={d.kalendar} kump={kump} pilih={(b) => { setBulan(b); setPaparan('bulan') }} />
         : paparan === 'bulan'
-        ? <JadualBulan bulan={bulan} hari={hari} takwim={takwim} bidang={bidang} bolehIsi={bolehIsi} tambah={tambah} sunting={setBorang} />
-        : <KalendarTahun tahun={tahun} hari={hari} takwim={takwim} pilih={(b) => { setBulan(b); setPaparan('bulan') }} />}
+        ? <><TemaBulanBar tema={temaBulan.find((t) => t.bulan === bulan + 1)} bolehUbah={bolehKal} ubahTema={() => setSuntingTema(bulan)} /><JadualBulan bulan={bulan} hari={hari} takwim={takwim} bidang={bidang} bolehIsi={bolehIsi} tambah={tambah} sunting={setBorang} /></>
+        : <KalendarTahun tahun={tahun} hari={hari} takwim={takwim} tema={temaBulan} pilih={(b) => { setBulan(b); setPaparan('bulan') }} />}
 
       {besar && paparan === 'bulan' && (
         <div className="fixed inset-0 z-40 bg-slate-100 flex flex-col p-3 sm:p-4 gap-3">
@@ -126,11 +128,13 @@ export default function Takwim() {
               <button onClick={() => setBesar(false)} className="btn-garis"><Minimize2 size={16} /> Tutup paparan besar</button>
             </div>
           </div>
+          <TemaBulanBar tema={temaBulan.find((t) => t.bulan === bulan + 1)} bolehUbah={bolehKal} ubahTema={() => setSuntingTema(bulan)} rapat />
           <JadualBulan besar bulan={bulan} hari={hari} takwim={takwim} bidang={bidang} bolehIsi={bolehIsi} tambah={tambah} sunting={setBorang} />
         </div>
       )}
 
       {borang && <BorangAktiviti a={borang} tutup={() => setBorang(null)} bidang={bidang} bolehIsi={bolehIsi} hari={hari} tahun={tahun} />}
+      {suntingTema !== null && <BorangTema bulan={suntingTema} tahun={tahun} sedia={temaBulan.find((t) => t.bulan === suntingTema + 1)} tutup={() => setSuntingTema(null)} />}
       {urusKal && <UrusKalendar tutup={() => setUrusKal(false)} tahun={tahun} lalai={lalai?.entri ?? null} />}
     </div>
   )
@@ -207,7 +211,7 @@ function JadualBulan({ besar = false, bulan, hari, takwim, bidang, bolehIsi, tam
 }
 
 // ───────────────────────── Paparan setahun (12 kalendar kecil) ─────────────────────────
-function KalendarTahun({ tahun, hari, takwim, pilih }: { tahun: number; hari: InfoHari[]; takwim: T[]; pilih: (b: number) => void }) {
+function KalendarTahun({ tahun, hari, takwim, tema, pilih }: { tahun: number; hari: InfoHari[]; takwim: T[]; tema: TakwimBulan[]; pilih: (b: number) => void }) {
   const peta = new Map(hari.map((h) => [h.tarikh, h]))
   const adaAkt = new Set<string>()
   for (const a of takwim) for (const h of hari) if (h.tarikh >= a.tarikh && h.tarikh <= (a.tarikh_tamat || a.tarikh)) adaAkt.add(h.tarikh)
@@ -224,6 +228,7 @@ function KalendarTahun({ tahun, hari, takwim, pilih }: { tahun: number; hari: In
         return (
           <button key={nama} onClick={() => pilih(b)} className="kad p-3 text-left hover:shadow-pop transition">
             <div className="flex items-baseline justify-between mb-2"><span className="font-extrabold">{nama}</span><span className="text-[10px] text-navy-400">{sek} hari sekolah</span></div>
+            {tema.find((t) => t.bulan === b + 1) && <div className="-mt-1 mb-2 flex items-start gap-1 text-[11px] font-semibold text-amber-700"><Sparkles size={12} className="mt-0.5 shrink-0" /><span className="line-clamp-2">{tema.find((t) => t.bulan === b + 1)!.tema.replace(/\n+/g, ' · ')}</span></div>}
             <div className="grid grid-cols-[1.6rem_repeat(7,1fr)] gap-0.5 text-[10px] text-center">
               <span />{['I', 'S', 'R', 'K', 'J', 'S', 'A'].map((x, i) => <span key={i} className="font-bold text-navy-400">{x}</span>)}
               {minggu.map((m, mi) => {
@@ -248,6 +253,47 @@ function KalendarTahun({ tahun, hari, takwim, pilih }: { tahun: number; hari: In
         )
       })}
     </div>
+  )
+}
+
+// ───────────────────────── Tema / program bulanan ─────────────────────────
+function TemaBulanBar({ tema, bolehUbah, ubahTema, rapat = false }: { tema?: TakwimBulan; bolehUbah: boolean; ubahTema: () => void; rapat?: boolean }) {
+  if (!tema && !bolehUbah) return null
+  return (
+    <div className={`${rapat ? '' : 'mb-3'} flex items-center gap-3 rounded-2xl border px-4 py-2.5 ${tema ? 'border-amber-200 bg-amber-50' : 'border-dashed border-navy-200 bg-white'}`}>
+      <Sparkles size={18} className={tema ? 'text-amber-600 shrink-0' : 'text-navy-300 shrink-0'} />
+      <div className="flex-1 min-w-0">
+        <div className="text-[10px] font-black uppercase tracking-wider text-navy-400">Tema / program bulan ini</div>
+        {tema ? <div className="font-bold text-amber-900 whitespace-pre-line">{tema.tema}</div> : <div className="text-sm text-navy-400">Belum ditetapkan — cth. Bulan Bahasa, Bulan Kemerdekaan</div>}
+      </div>
+      {bolehUbah && <button onClick={ubahTema} className="btn-garis text-sm shrink-0">{tema ? <><Pencil size={14} /> Ubah</> : <><Plus size={14} /> Tetapkan</>}</button>}
+    </div>
+  )
+}
+
+function BorangTema({ bulan, tahun, sedia, tutup }: { bulan: number; tahun: number; sedia?: TakwimBulan; tutup: () => void }) {
+  const { ubah } = useAplikasi()
+  const [teks, setTeks] = useState(sedia?.tema ?? '')
+  const [sibuk, setSibuk] = useState(false)
+  const simpan = async () => {
+    setSibuk(true)
+    try {
+      const t = teks.trim()
+      if (!t) { if (sedia) await ubah((s) => s.buang('takwim_bulan', sedia.id)) }
+      else await ubah((s) => s.simpan('takwim_bulan', { id: sedia?.id, tahun, bulan: bulan + 1, tema: t }))
+      tutup()
+    } finally { setSibuk(false) }
+  }
+  return (
+    <Modal buka tutup={tutup} lebar="max-w-lg" tajuk={`Tema / program ${BULAN[bulan]} ${tahun}`} sub="Dipaparkan di atas takwim bulan ini, dalam Excel dan Buku Pengurusan.">
+      <div className="space-y-3">
+        <div><label className="label">Tajuk, tema atau program bulan</label>
+          <textarea autoFocus rows={3} className="input" placeholder={'cth. Bulan Bahasa\nTema: "Bahasa Jiwa Bangsa"'} value={teks} onChange={(e) => setTeks(e.target.value)} />
+          <p className="text-xs text-navy-400 mt-1">Boleh lebih dari satu baris. Kosongkan untuk membuang.</p></div>
+        <div className="flex justify-end gap-2 pt-1"><button onClick={tutup} className="btn-hantu">Batal</button>
+          <button disabled={sibuk || (!teks.trim() && !sedia)} onClick={() => void simpan()} className="btn-utama">{sibuk && <Loader2 size={15} className="animate-spin" />} Simpan</button></div>
+      </div>
+    </Modal>
   )
 }
 
