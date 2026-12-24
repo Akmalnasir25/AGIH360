@@ -67,6 +67,8 @@ export interface Jawatankuasa {
   bidang_tugas?: string | null
   /** Kod MySG (JR01…/JM01…) jika ada */
   kod?: string | null
+  /** Merit tambahan (gandaan) bagi semua jawatan dalam JK — lalai 1 */
+  faktor_merit?: number
 }
 
 export interface Slot {
@@ -79,6 +81,8 @@ export interface Slot {
   bahagian?: string | null
   /** Jawatan ahli kumpulan (tiada lantikan individu): lihat lib/kumpulan.ts */
   kumpulan?: string | null
+  /** Merit tambahan (gandaan) bagi jawatan ini sahaja — lalai 1 */
+  faktor_merit?: number
 }
 
 export interface Lantikan {

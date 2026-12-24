@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Accessibility, ArrowDown, ArrowUp, CalendarPlus, Download, FileJson, FileSpreadsheet, ImagePlus, Loader2, Plus, Save, Trash2, UserCog } from 'lucide-react'
+import { Accessibility, ArrowDown, ArrowUp, Award, CalendarPlus, Download, FileJson, FileSpreadsheet, ImagePlus, Loader2, Plus, Save, Trash2, UserCog } from 'lucide-react'
 import { sandaranExcel, sandaranJSON } from '../lib/sandaran'
 import { kalendarLalai, tambahHari } from '../lib/takwim'
 import { mampatImej } from '../components/KepalaSurat'
@@ -8,7 +8,8 @@ import { TajukHalaman } from '../components/Kerangka'
 import type { NamaJadual } from '../lib/stor'
 import { supabase } from '../lib/supabase'
 import type { Sekolah, Tetapan as T } from '../lib/types'
-import { WARNA_BIDANG, useSahkan } from '../components/ui'
+import { WARNA_BIDANG, f2, useSahkan } from '../components/ui'
+import { skorUntukSlot } from '../lib/indeks'
 import { TEMPLAT_PPKI, adaPPKI, aktifkanPPKI } from '../lib/templatPPKI'
 
 export default function Tetapan() {
@@ -75,9 +76,82 @@ export default function Tetapan() {
         <JadualPemberat tajuk="Tahap Jawatankuasa" jadual="tahap" baris={d.tahap.map((x) => ({ id: x.id, nama: x.nama, nilai: x.faktor, susunan: x.susunan }))} medan="faktor" />
         <JadualPemberat tajuk="Tempoh" jadual="tempoh" baris={d.tempoh.map((x) => ({ id: x.id, nama: x.nama, nilai: x.faktor, susunan: x.susunan }))} medan="faktor" />
         <JadualPemberat tajuk="Berat Peranan" jadual="peranan_jk" baris={d.peranan.map((x) => ({ id: x.id, nama: x.nama, nilai: x.berat, susunan: x.susunan }))} medan="berat" />
+        <MeritTambahan />
         <JadualPemberat tajuk="Faktor Gred" jadual="gred" baris={d.gred.map((x) => ({ id: x.id, nama: x.kod, nilai: x.faktor, susunan: x.susunan, sub: x.peranan }))} medan="faktor" namaMedan="kod" />
       </div>
       {stor?.mod === 'live' && <Pengguna />}
+    </div>
+  )
+}
+
+/** Merit tambahan (gandaan) bagi JK tertentu atau satu jawatan dalam JK — cth. Penyelaras RMT ×1.5. */
+function BarisMerit({ tajuk, sub, f, jadual, id, sibuk, simpan }: { tajuk: string; sub: string; f: number; jadual: 'jawatankuasa' | 'slot'; id: string; sibuk: boolean; simpan: (j: 'jawatankuasa' | 'slot', id: string, f: number) => Promise<void> }) {
+  const [v, setV] = useState(f)
+  return (
+    <div className="flex items-center gap-2 rounded-xl border border-navy-100 px-3 py-2">
+      <div className="flex-1 min-w-0"><div className="text-sm font-semibold truncate">{tajuk}</div><div className="text-[11px] text-navy-400 truncate">{sub}</div></div>
+      <span className="text-navy-400 text-sm">×</span>
+      <input type="number" step={0.05} min={0.1} max={5} className="input py-1 w-20 text-center font-mono" value={v} onChange={(e) => setV(Number(e.target.value))} />
+      {v !== f && <button disabled={sibuk} onClick={() => void simpan(jadual, id, v)} className="btn-utama py-1 text-xs"><Save size={13} /></button>}
+      <button disabled={sibuk} title="Buang merit (kembali ×1)" onClick={() => void simpan(jadual, id, 1)} className="p-1.5 text-navy-300 hover:text-rose-600"><Trash2 size={14} /></button>
+    </div>
+  )
+}
+
+function MeritTambahan() {
+  const { k, ubah } = useAplikasi()
+  const [jkId, setJkId] = useState('')
+  const [slotId, setSlotId] = useState('')
+  const [faktor, setFaktor] = useState(1.5)
+  const [sibuk, setSibuk] = useState(false)
+  const [ralat, setRalat] = useState<string | null>(null)
+  if (!k) return null
+  const d = k.data
+  const bidang = new Map(d.bidang.map((b) => [b.id, b]))
+  const per = new Map(d.peranan.map((p) => [p.id, p.nama]))
+  const guru = new Map(d.guru.map((g) => [g.id, g.nama]))
+  const jkPeta = new Map(d.jawatankuasa.map((j) => [j.id, j]))
+  const namaSlot = (sl: (typeof d.slot)[number]) => [sl.bahagian, sl.label || per.get(sl.peranan_id)].filter(Boolean).join(' › ')
+  const pemegang = (id: string) => { const g = k.pemegangSlot.get(id); return g && guru.get(g) ? guru.get(g) : '' }
+  const senaraiJK = [...d.jawatankuasa].sort((a, b) => (bidang.get(a.bidang_id)?.susunan ?? 0) - (bidang.get(b.bidang_id)?.susunan ?? 0) || a.susunan - b.susunan)
+  const slotJK = d.slot.filter((x) => x.jawatankuasa_id === jkId && !x.kumpulan).sort((a, b) => a.susunan - b.susunan)
+  const adaJK = d.jawatankuasa.filter((j) => (j.faktor_merit ?? 1) !== 1)
+  const adaSlot = d.slot.filter((x) => (x.faktor_merit ?? 1) !== 1)
+  const simpan = async (jadual: 'jawatankuasa' | 'slot', id: string, f: number) => {
+    setSibuk(true); setRalat(null)
+    try { await ubah((st) => st.simpan(jadual, { id, faktor_merit: Math.round(f * 100) / 100 })) }
+    catch (e) { setRalat(e instanceof Error && /faktor_merit/.test(e.message) ? 'Lajur merit belum wujud dalam pangkalan data (jalankan SQL 017).' : String(e instanceof Error ? e.message : e)) }
+    finally { setSibuk(false) }
+  }
+  const tambah = async () => { if (!jkId || !(faktor > 0)) return; await simpan(slotId ? 'slot' : 'jawatankuasa', slotId || jkId, faktor); setSlotId('') }
+  const contoh = slotId ? d.slot.find((x) => x.id === slotId) : slotJK[0]
+  const asal = contoh ? skorUntukSlot({ ...d, jawatankuasa: d.jawatankuasa.map((j) => (j.id === jkId ? { ...j, faktor_merit: 1 } : j)), slot: d.slot.map((x) => (x.id === contoh.id ? { ...x, faktor_merit: 1 } : x)) }, contoh) : 0
+  return (
+    <div className="kad p-5 lg:col-span-2">
+      <h3 className="font-bold flex items-center gap-2"><Award size={18} className="text-amber-500" /> Merit Tambahan JK / Jawatan</h3>
+      <p className="text-xs text-navy-500 mt-1 mb-3">Naikkan mata bagi JK atau jawatan yang lebih berat, cth. <b>Penyelaras RMT ×1.5</b>. Mata jawatan = tahap × berat peranan × tempoh × merit JK × merit jawatan. Nilai bawah 1 menurunkan mata.</p>
+      {ralat && <div className="mb-2 text-xs text-rose-600">{ralat}</div>}
+      <div className="grid sm:grid-cols-[1fr_1fr_auto_auto] gap-2 items-end mb-4 rounded-2xl bg-navy-50/60 p-3">
+        <div><label className="label">Jawatankuasa</label>
+          <select className="input" value={jkId} onChange={(e) => { setJkId(e.target.value); setSlotId('') }}>
+            <option value="">— Pilih JK —</option>
+            {senaraiJK.map((j) => <option key={j.id} value={j.id}>{bidang.get(j.bidang_id)?.nama} · {j.nama}</option>)}
+          </select></div>
+        <div><label className="label">Jawatan</label>
+          <select className="input" value={slotId} disabled={!jkId} onChange={(e) => setSlotId(e.target.value)}>
+            <option value="">Semua jawatan dalam JK</option>
+            {slotJK.map((x) => <option key={x.id} value={x.id}>{namaSlot(x)}{pemegang(x.id) ? ` — ${pemegang(x.id)}` : ''}</option>)}
+          </select></div>
+        <div><label className="label">Gandaan</label><input type="number" step={0.05} min={0.1} max={5} className="input w-24 text-center font-mono" value={faktor} onChange={(e) => setFaktor(Number(e.target.value))} /></div>
+        <button disabled={!jkId || sibuk || !(faktor > 0)} onClick={() => void tambah()} className="btn-utama">{sibuk ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Tetapkan</button>
+        {contoh && <p className="sm:col-span-4 text-[11px] text-navy-500">Contoh: {namaSlot(contoh)} — {f2(asal)} mata → <b>{f2(asal * faktor)}</b> mata</p>}
+      </div>
+      {!adaJK.length && !adaSlot.length ? <p className="text-sm text-navy-400 text-center py-3">Belum ada merit tambahan.</p> : (
+        <div className="grid md:grid-cols-2 gap-2">
+          {adaJK.map((j) => <BarisMerit sibuk={sibuk} simpan={simpan} key={j.id + (j.faktor_merit ?? 1)} tajuk={j.nama} sub={`${bidang.get(j.bidang_id)?.nama ?? ''} · semua jawatan`} f={j.faktor_merit ?? 1} jadual="jawatankuasa" id={j.id} />)}
+          {adaSlot.map((x) => <BarisMerit sibuk={sibuk} simpan={simpan} key={x.id + (x.faktor_merit ?? 1)} tajuk={`${namaSlot(x)} — ${jkPeta.get(x.jawatankuasa_id)?.nama ?? ''}`} sub={pemegang(x.id) || 'kosong'} f={x.faktor_merit ?? 1} jadual="slot" id={x.id} />)}
+        </div>
+      )}
     </div>
   )
 }

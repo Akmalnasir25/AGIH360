@@ -75,9 +75,13 @@ export class StorSupabase implements Stor {
       c.from('gred').select('id,kod,peranan,faktor,susunan').eq('school_id', id).order('susunan'),
       c.from('bidang').select('id,nama,warna,susunan').eq('school_id', id).order('susunan'),
       c.from('guru').select('id,nama,emel,telefon,gred_id,masa_seminggu,kelas_peperiksaan,status,dikecualikan,tag,kepakaran').eq('school_id', id).order('nama'),
-      semuaBaris(() => c.from('jawatankuasa').select('id,bidang_id,kod,nama,tahap_id,tempoh_id,wajib,catatan,susunan,bidang_tugas').eq('school_id', id).eq('diarkib', false).order('susunan').order('id')),
       lajurSandaran(
-        () => semuaBaris(() => c.from('slot').select('id,jawatankuasa_id,peranan_id,label,susunan,bahagian,kumpulan').eq('school_id', id).eq('diarkib', false).order('susunan').order('id')),
+        () => semuaBaris(() => c.from('jawatankuasa').select('id,bidang_id,kod,nama,tahap_id,tempoh_id,wajib,catatan,susunan,bidang_tugas,faktor_merit').eq('school_id', id).eq('diarkib', false).order('susunan').order('id')),
+        () => semuaBaris(() => c.from('jawatankuasa').select('id,bidang_id,kod,nama,tahap_id,tempoh_id,wajib,catatan,susunan,bidang_tugas').eq('school_id', id).eq('diarkib', false).order('susunan').order('id'))),
+      lajurSandaran(
+        () => lajurSandaran(
+          () => semuaBaris(() => c.from('slot').select('id,jawatankuasa_id,peranan_id,label,susunan,bahagian,kumpulan,faktor_merit').eq('school_id', id).eq('diarkib', false).order('susunan').order('id')),
+          () => semuaBaris(() => c.from('slot').select('id,jawatankuasa_id,peranan_id,label,susunan,bahagian,kumpulan').eq('school_id', id).eq('diarkib', false).order('susunan').order('id'))),
         () => semuaBaris(() => c.from('slot').select('id,jawatankuasa_id,peranan_id,label,susunan').eq('school_id', id).eq('diarkib', false).order('susunan').order('id'))),
       semuaBaris(() => c.from('lantikan').select('id,tahun,slot_id,guru_id,jk_nama,peranan_nama,bidang_nama').eq('school_id', id).gte('tahun', tahun - TAHUN_SEJARAH).lte('tahun', tahun).order('id')),
       c.from('tugas_luar').select('id,guru_id,tahun,jenis,keterangan,nilai').eq('school_id', id).gte('tahun', tahun - TAHUN_SEJARAH),
@@ -103,8 +107,8 @@ export class StorSupabase implements Stor {
       gred: num(semak(gred), ['faktor']),
       bidang: semak(bidang) ?? [],
       guru: num(semak(guru), ['masa_seminggu']),
-      jawatankuasa: semak(jawatankuasa) ?? [],
-      slot: (semak(slot) ?? []).filter((s) => jkAktif.has(s.jawatankuasa_id)),
+      jawatankuasa: ((semak(jawatankuasa) ?? []) as Record<string, unknown>[]).map((j) => ({ ...j, faktor_merit: j.faktor_merit == null ? 1 : Number(j.faktor_merit) })),
+      slot: ((semak(slot) ?? []) as Record<string, unknown>[]).filter((s) => jkAktif.has(s.jawatankuasa_id as string)).map((s) => ({ ...s, faktor_merit: s.faktor_merit == null ? 1 : Number(s.faktor_merit) })),
       lantikan: semak(lantikan) ?? [],
       tugasLuar: num(semak(tugasLuar), ['nilai']),
       kelulusan: semak(kelulusan) ?? { status: 'draf', catatan: null, dikemaskini: null },

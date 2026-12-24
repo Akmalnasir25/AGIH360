@@ -7,6 +7,7 @@ import { CipStatus, Modal, TITIK_STATUS, WARNA_BIDANG, useSahkan } from '../comp
 import { PilihGuru } from '../components/PilihGuru'
 import { binaKabinet, keExcelKabinet, kelasPeranan, namaPendekJK, type KelasPeranan } from '../lib/kabinet'
 import { boleh } from '../lib/kuasa'
+import { LABEL_STATUS, type StatusBeban } from '../lib/indeks'
 import { STATUS_KUNCI } from '../lib/stor'
 import { BtnBidang } from './Jawatankuasa'
 
@@ -20,6 +21,7 @@ export default function Kabinet() {
   const [helaian, setHelaian] = useState<Helaian>('tugas')
   const [bidangPilih, setBidangPilih] = useState('semua')
   const [sesi, setSesi] = useState<Sesi>('semua')
+  const [beban, setBeban] = useState<StatusBeban | 'semua'>('semua')
   const [cari, setCari] = useState('')
   const [staf, setStaf] = useState(false)
   const [sibuk, setSibuk] = useState(false)
@@ -29,10 +31,10 @@ export default function Kabinet() {
   const baris = useMemo(() => {
     if (!kab) return []
     const q = cari.trim().toLowerCase()
-    return kab.baris.filter((b) => (sesi === 'semua' || b.sesi === sesi) && (!q || b.g.nama.toLowerCase().includes(q)
+    return kab.baris.filter((b) => (sesi === 'semua' || b.sesi === sesi) && (beban === 'semua' || b.beban === beban) && (!q || b.g.nama.toLowerCase().includes(q)
       || b.subjek.some((s) => s.toLowerCase().includes(q))
       || [...b.sel.values()].some((c) => [...c.ketua, ...c.su].some((n) => n.toLowerCase().includes(q)))))
-  }, [kab, sesi, cari])
+  }, [kab, sesi, beban, cari])
 
   if (!k || !kab) return null
   const d = k.data
@@ -71,6 +73,13 @@ export default function Kabinet() {
           {(['semua', 'Pagi', 'Petang'] as const).map((v) => (
             <button key={v} onClick={() => setSesi(v)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${sesi === v ? 'bg-brand-500 text-white' : 'text-navy-600 hover:bg-navy-50'}`}>{v === 'semua' ? 'Semua sesi' : `Sesi ${v}`} <span className="opacity-60">{v === 'semua' ? kab.baris.length : kab.baris.filter((b) => b.sesi === v).length}</span></button>
           ))}
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {(['semua', 'terbeban', 'seimbang', 'kurang', 'tiada_tugas', 'dikecualikan'] as const).map((v) => {
+            const n = kab.baris.filter((b) => (sesi === 'semua' || b.sesi === sesi) && (v === 'semua' || b.beban === v)).length
+            if (v !== 'semua' && !n && beban !== v) return null
+            return <button key={v} onClick={() => setBeban(v)} className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${beban === v ? 'bg-navy-900 text-white' : 'bg-white border border-navy-200 text-navy-600 hover:bg-navy-50'}`}>{v === 'semua' ? 'Semua beban' : LABEL_STATUS[v]} <span className="opacity-60">{n}</span></button>
+          })}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="relative w-64">

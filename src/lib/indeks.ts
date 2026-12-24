@@ -4,7 +4,7 @@ import { PEMEGANG_KUMPULAN, ahliKumpulan } from './kumpulan'
 /**
  * Enjin Indeks Beban AGIH360
  *
- *   Skor tugas  = Σ (faktor tahap JK × berat peranan × faktor tempoh)
+ *   Skor tugas  = Σ (faktor tahap JK × berat peranan × faktor tempoh × merit JK × merit jawatan)
  *   Masa        = masa mengajar seminggu × (faktor peperiksaan jika kelas peperiksaan)
  *   Indeks      = w × (Masa ÷ median masa) + (1 − w) × (Skor ÷ sasaran tugas)
  *
@@ -122,7 +122,7 @@ export function skorUntukSlot(d: DataSekolah, s: Slot): number {
   const tahap = d.tahap.find((x) => x.id === jk.tahap_id)?.faktor ?? 0
   const tempoh = d.tempoh.find((x) => x.id === jk.tempoh_id)?.faktor ?? 0
   const berat = d.peranan.find((x) => x.id === s.peranan_id)?.berat ?? 0
-  return round(tahap * berat * tempoh, 2)
+  return round(tahap * berat * tempoh * (jk.faktor_merit ?? 1) * (s.faktor_merit ?? 1), 2)
 }
 
 export function binaKonteks(d: DataSekolah): Konteks {
