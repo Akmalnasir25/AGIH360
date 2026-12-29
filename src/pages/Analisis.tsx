@@ -82,9 +82,6 @@ export default function Analisis() {
                 <th className="text-left px-4 py-3 w-10 hidden xl:table-cell">#</th>
                 <Th label="Guru" k="nama" isih={isih} set={setIsih} kiri />
                 <Th label="Indeks beban" k="indeks" isih={isih} set={setIsih} kiri />
-                <Th label="Masa" k="masa" isih={isih} set={setIsih} />
-                <Th label="Mata / sasaran" k="skor" isih={isih} set={setIsih} />
-                <th className="px-3 py-3">Jawatan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-navy-100">
@@ -104,16 +101,6 @@ export default function Analisis() {
                     <div className="flex items-center gap-2"><div className="flex-1"><BarIndeks nilai={r.h.indeks} rendah={t.ambang_rendah} tinggi={t.ambang_tinggi} /></div><span className={`font-mono font-bold text-xs w-9 text-right ${r.h.status === 'terbeban' ? 'text-rose-600' : ''}`}>{f2(r.h.indeks)}</span></div>
                     <div className="mt-1"><CipStatus s={r.h.status} /></div>
                   </td>
-                  <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                    {r.h.masaAndaian
-                      ? <span className="cip bg-amber-100 text-amber-800" title={`Belum diisi — indeks guna median ${k.ringkasan.medianMasa}`}>belum diisi</span>
-                      : <span className="font-mono">{r.g.masa_seminggu}</span>}
-                    {!r.h.masaAndaian && Math.abs(r.h.masaLaras - r.g.masa_seminggu) > 0.01 && (
-                      <div className="text-[10px] text-navy-400" title="Masa dikira = masa × faktor kelas peperiksaan">dikira {f1(r.h.masaLaras)}{r.g.kelas_peperiksaan ? ` (×${t.faktor_peperiksaan} pep.)` : ''}</div>
-                    )}
-                  </td>
-                  <td className="px-3 py-2.5 text-center font-mono whitespace-nowrap"><b>{f1(r.h.skor)}</b><span className="text-navy-400"> / {f1(r.h.sasaran)}</span></td>
-                  <td className="px-3 py-2.5 text-center">{r.bil}</td>
                 </tr>
               ))}
             </tbody>
