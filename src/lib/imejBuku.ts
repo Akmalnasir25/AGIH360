@@ -37,3 +37,20 @@ export function pisahPenutup(isi: string): { badan: string[]; penutup: string[] 
   while (i > 1 && ps[i - 1].split('\n').every((b) => b.trim().length <= 60)) i--
   return { badan: ps.slice(0, i), penutup: ps.slice(i).flatMap((p) => p.split('\n').map((b) => b.trim())) }
 }
+
+/** Seksyen yang mendapat satu halaman sendiri (bermula di halaman baharu, dan seksyen selepasnya juga). */
+export const halamanSendiri = (tajuk: string) => /^(maklumat sekolah|lagu sekolah|ikrar)\b/i.test(tajuk.trim())
+
+/** Seksyen berangkap: rangkapnya dipapar di tengah halaman dengan tulisan lebih besar. */
+export const adalahRangkap = (tajuk: string) => /^(lagu sekolah|ikrar)\b/i.test(tajuk.trim())
+
+export interface BahagianRangkap { subtajuk?: string; jenis: 'rangkap' | 'senarai' | 'biasa'; baris: string[] }
+/** Huraikan lagu / ikrar kepada rangkap (baris pendek berturutan), senarai "- " dan perenggan biasa. */
+export function huraiRangkap(isi: string): BahagianRangkap[] {
+  return isi.split(/\n\s*\n/).map((p) => p.split('\n').map((b) => b.trim()).filter(Boolean)).filter((b) => b.length).map((b) => {
+    const subtajuk = b[0].length <= 60 && b[0] === b[0].toUpperCase() && /[A-Z]/.test(b[0]) ? b[0] : undefined
+    const baris = subtajuk ? b.slice(1) : b
+    if (baris.length && baris.every((x) => /^[-•]\s+/.test(x))) return { subtajuk, jenis: 'senarai', baris: baris.map((x) => x.replace(/^[-•]\s+/, '')) }
+    return { subtajuk, jenis: baris.length > 1 && baris.every((x) => x.length <= 60) ? 'rangkap' : 'biasa', baris }
+  })
+}

@@ -8,7 +8,7 @@ import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpula
 import type { DataSekolah } from '../lib/types'
 import { susunHalaman, type BlokSusun } from '../lib/susunHalaman'
 import { adalahSurat, huraiSurat, segmenTebal } from '../lib/suratBuku'
-import { adalahAluan, imejSebelah, pisahPenutup } from '../lib/imejBuku'
+import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup } from '../lib/imejBuku'
 import { KepalaSurat } from './KepalaSurat'
 
 /** Data takwim untuk buku (null jika dimatikan dalam reka bentuk atau takwim kosong). */
@@ -152,20 +152,32 @@ function SuratSeksyen({ isi, s }: { isi: string; s: Sekolah }) {
 
 function blokSeksyen(b: BahagianBuku, seksyen: SeksyenBuku[], s?: Sekolah): Blok[] {
   const out: Blok[] = []
-  let selepasSurat = false
+  let selepasHalaman = false  // seksyen sebelum ini memiliki halamannya sendiri (surat, lagu, ikrar …)
   seksyen.forEach((x, i) => {
     const kod = b.item[i].kod
     // Surat rasmi: satu halaman sendiri; seksyen selepasnya mula di halaman baharu
     if (s && adalahSurat(x.tajuk) && x.isi) {
       out.push({ key: `s${x.id}`, kod, baru: true, el: <SuratSeksyen isi={x.isi} s={s} /> })
-      selepasSurat = true
+      selepasHalaman = true
       return
     }
-    const mulaBaru = selepasSurat
-    selepasSurat = false
+    const sendiri = halamanSendiri(x.tajuk)
+    const mulaBaru = i > 0 && (selepasHalaman || sendiri)
+    selepasHalaman = sendiri
     const mulaOut = out.length
     const tajuk = <><TajukSub kod={kod} tajuk={x.tajuk} w={b.warna} /><div className="h-0.5 mb-3" style={{ background: `linear-gradient(90deg, ${hex(b.warna)}, transparent)`, ...X }} /></>
     const ps = x.isi ? perenggan(x.isi, b.warna) : []
+    if (x.isi && !x.imej && adalahRangkap(x.tajuk)) {
+      out.push({ key: `s${x.id}`, kod, tetap: true, baru: mulaBaru || undefined, el: <>{tajuk}<div className="pt-3 pb-6 space-y-4 text-[13px] leading-[1.6]">
+        {huraiRangkap(x.isi).map((r, j) => <div key={j}>
+          {r.subtajuk && <div className="pt-2 pb-2 text-center font-bold text-[14px] tracking-wide" style={{ color: hex(b.warna) }}>{r.subtajuk}</div>}
+          {r.jenis === 'rangkap' ? <div className="text-center text-[14px] leading-[1.7]">{r.baris.map((t, l) => <div key={l}>{t}</div>)}</div>
+            : r.jenis === 'senarai' ? <ul className="space-y-1">{r.baris.map((t, l) => <li key={l} className="flex gap-2"><span className="mt-[8px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hex(b.warna), ...X }} /><span>{t}</span></li>)}</ul>
+            : <p className="whitespace-pre-wrap text-justify">{r.baris.join('\n')}</p>}
+        </div>)}
+      </div></> })
+      return
+    }
     if (x.imej && x.isi && imejSebelah(x) && adalahAluan(x.tajuk)) {
       const { badan, penutup } = pisahPenutup(x.isi)
       out.push({ key: `s${x.id}`, kod, tetap: true, baru: mulaBaru || undefined, el: <>{tajuk}<div className="pb-6 text-[13px] leading-[1.55] flow-root">

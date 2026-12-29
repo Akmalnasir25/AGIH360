@@ -1,5 +1,5 @@
 import { HARI, WARNA_JENIS, type BulanTakwim } from './takwim'
-import { adalahAluan, imejSebelah, pisahPenutup } from './imejBuku'
+import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup } from './imejBuku'
 import { paletIkut, warnaBahagian, type RekaBuku } from './tema'
 import { tajukBab, type KumpulanGuruBuku } from './buku'
 import type { Konteks } from './indeks'
@@ -444,7 +444,22 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
         if (xi < senarai.length - 1) anak.push(new Paragraph({ children: [new PageBreak()] }))
         continue
       }
-      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: warna })] }))
+      // Halaman baharu (surat sebelumnya sudah menambah pemisah halaman sendiri)
+      const sebelum = senarai[xi - 1]
+      const baru = !!sebelum && !(adalahSurat(sebelum.tajuk) && sebelum.isi) && (halamanSendiri(x.tajuk) || halamanSendiri(sebelum.tajuk))
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, pageBreakBefore: baru, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: warna })] }))
+      if (x.isi && !x.imej && adalahRangkap(x.tajuk)) {
+        for (const r of huraiRangkap(x.isi)) {
+          if (r.subtajuk) anak.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 200, after: 120 }, children: [new TextRun({ text: r.subtajuk, bold: true, color: warna, size: 24 })] }))
+          r.baris.forEach((t, i) => {
+            const akhir = i === r.baris.length - 1
+            anak.push(r.jenis === 'rangkap' ? new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: akhir ? 240 : 40 }, children: [new TextRun({ text: t, size: 24 })] })
+              : r.jenis === 'senarai' ? new Paragraph({ indent: { left: 360, hanging: 260 }, spacing: { after: akhir ? 200 : 60 }, children: [new TextRun({ text: `•  ${t}` })] })
+              : new Paragraph({ alignment: AlignmentType.JUSTIFIED, spacing: { after: akhir ? 160 : 0 }, children: [new TextRun({ text: t })] }))
+          })
+        }
+        continue
+      }
       const sebelah = imejSebelah(x)
       const aluan = sebelah && adalahAluan(x.tajuk)
       if (sebelah) {
