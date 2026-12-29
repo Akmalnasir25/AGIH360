@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { adalahAluan, imejSebelah, pisahPenutup, saizDataUrl } from './imejBuku'
+import { binaCarta, kumpul, namaDalamCarta } from './eksport'
+import { binaDemo } from './demo'
+import { binaKonteks } from './indeks'
+
+const u = (jenis: string, b: number[]) => `data:image/${jenis};base64,${btoa(String.fromCharCode(...b))}`
+const png = (w: number, h: number) => u('png', [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, w >> 8, w & 255, 0, 0, h >> 8, h & 255, 8, 6])
+// SOI, APP0 (panjang 4), SOF0
+const jpg = (w: number, h: number) => u('jpeg', [0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 1, 0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 0, 0, 0])
+
+describe('Imej seksyen buku', () => {
+  it('membaca saiz PNG dan JPEG', () => {
+    expect(saizDataUrl(png(500, 833))).toEqual({ w: 500, h: 833 })
+    expect(saizDataUrl(jpg(1600, 971))).toEqual({ w: 1600, h: 971 })
+    expect(saizDataUrl('data:image/webp;base64,AAAA')).toBeNull()
+  })
+  it('gambar menegak duduk di sebelah teks; pelan melintang dengan teks panjang kekal besar', () => {
+    const isi = 'a'.repeat(2095)
+    expect(imejSebelah({ isi, imej: jpg(500, 833) })).toBe(true)
+    expect(imejSebelah({ isi, imej: jpg(1600, 971) })).toBe(false)
+    expect(imejSebelah({ isi: 'pendek', imej: jpg(1600, 971) })).toBe(true)
+    expect(imejSebelah({ isi: null, imej: jpg(500, 833) })).toBe(false)
+  })
+})
+
+describe('Kata aluan', () => {
+  it('mengasingkan penutup tanpa menghilangkan baris', () => {
+    expect(adalahAluan('Setitip Harapan Guru Besar')).toBe(true)
+    expect(adalahAluan('Lencana Sekolah')).toBe(false)
+    const panjang = 'a'.repeat(90)
+    expect(pisahPenutup(`Salam\n\n${panjang}\n\n#SPeGo\n\nNAMA\nGuru Besar`)).toEqual({ badan: ['Salam', panjang], penutup: ['#SPeGo', 'NAMA', 'Guru Besar'] })
+  })
+})
+
+describe('Carta organisasi', () => {
+  it('semua JK disenaraikan dan PK tanpa bidang tidak hilang', () => {
+    const d = binaDemo('SK')
+    d.guru.push({ ...d.guru[0], id: 'pk-petang', nama: 'PK PETANG UJIAN', tag: 'PK Petang, Sesi Petang' })
+    const k = binaKonteks(d)
+    const data = kumpul(k, {}, { tunjukKosong: false, gabungPeranan: true })
+    const c = binaCarta(k, data)
+    expect(c.pkLain).toEqual([{ nama: 'PK PETANG UJIAN', jawatan: 'PK Petang' }])
+    expect(c.cabang.map((x) => x.jk.length)).toEqual(data.map((b) => b.jk.length))
+    expect(namaDalamCarta('PPKI – JK PLC')).toBe('JK PLC')
+  })
+})

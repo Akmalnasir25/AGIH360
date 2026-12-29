@@ -1,4 +1,5 @@
 import { HARI, WARNA_JENIS, type BulanTakwim } from './takwim'
+import { adalahAluan, imejSebelah, pisahPenutup } from './imejBuku'
 import { paletIkut, warnaBahagian, type RekaBuku } from './tema'
 import { tajukBab, type KumpulanGuruBuku } from './buku'
 import type { Konteks } from './indeks'
@@ -327,7 +328,14 @@ export async function keExcel(s: Sekolah, data: BidangEksport[], k: Konteks) {
 
 
 // ───────────────────────── Carta organisasi ─────────────────────────
-export interface Carta { ketua: { jawatan: string; nama: string }; cabang: { bidang: string; pk: string | null; jk: string[] }[] }
+export interface Carta {
+  ketua: { jawatan: string; nama: string }
+  cabang: { bidang: string; pk: string | null; namaPk: string | null; jawatanPk: string | null; jk: string[] }[]
+  /** Penolong Kanan yang tidak mengetuai mana-mana bidang (cth. PK Petang) */
+  pkLain: { nama: string; jawatan: string }[]
+}
+/** Awalan "PPKI – " tidak perlu diulang di bawah tajuk Pendidikan Khas. */
+export const namaDalamCarta = (nama: string) => nama.replace(/^PPKI\s*[–-]\s*/i, '')
 
 const KATA_BIDANG: [RegExp, RegExp][] = [
   [/pentadbiran|pengurusan/i, /pentadbiran|pengurusan/i],
@@ -341,15 +349,21 @@ export function binaCarta(k: Konteks, data: BidangEksport[]): Carta {
   const d = k.data
   const s = d.sekolah
   const pk = d.guru.filter((g) => /^pk|penolong kanan/i.test(g.tag ?? ''))
-  return {
-    ketua: { jawatan: s.jawatan_ketua ?? (s.jenis === 'SK' ? 'Guru Besar' : 'Pengetua'), nama: s.nama_ketua ?? '—' },
-    cabang: data.map((b) => {
+  // Tag boleh mengandungi beberapa bahagian, cth. "PK HEM, Sesi Pagi" → jawatan = "PK HEM"
+  const jawatanPk = (tag: string | null) => (tag ?? '').split(',').map((x) => x.trim()).find((x) => /^pk|penolong kanan/i.test(x)) ?? ''
+  const guna = new Set<string>()
+  const cabang = data.map((b) => {
       const pasangan = KATA_BIDANG.find(([rb]) => rb.test(b.nama))
       const calon = pasangan ? pk.filter((g) => pasangan[1].test(g.tag ?? '')) : []
       const kata = b.nama.split(' ')[0].toLowerCase()
       const pilih = calon.find((g) => (g.tag ?? '').toLowerCase().split(/[^a-z]+/).includes(kata)) ?? calon[0]
-      return { bidang: b.nama, pk: pilih ? `${pilih.nama} (${pilih.tag})` : null, jk: b.jk.map((j) => j.nama) }
-    }),
+      if (pilih) guna.add(pilih.id)
+      return { bidang: b.nama, pk: pilih ? `${pilih.nama} (${pilih.tag})` : null, namaPk: pilih?.nama ?? null, jawatanPk: pilih ? jawatanPk(pilih.tag ?? null) : null, jk: b.jk.map((j) => j.nama) }
+  })
+  return {
+    ketua: { jawatan: s.jawatan_ketua ?? (s.jenis === 'SK' ? 'Guru Besar' : 'Pengetua'), nama: s.nama_ketua ?? '—' },
+    cabang,
+    pkLain: pk.filter((g) => !guna.has(g.id) && g.status !== 'bertukar' && /^pk\b|penolong kanan/i.test(jawatanPk(g.tag ?? null))).map((g) => ({ nama: g.nama, jawatan: jawatanPk(g.tag ?? null) })),
   }
 }
 
@@ -421,6 +435,31 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
         continue
       }
       anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: warna })] }))
+      const sebelah = imejSebelah(x)
+      const aluan = sebelah && adalahAluan(x.tajuk)
+      if (sebelah) {
+        // Imej terapung di kanan, teks mengalir di sebelahnya (sama seperti pratonton)
+        try {
+          const { bait, jenis } = dataUrlKeBait(x.imej!)
+          const { w, h } = await saizImej(x.imej!)
+          const skala = Math.min(180 / w, 300 / h)
+          anak.push(new Paragraph({ spacing: { after: 0, line: 20, lineRule: D.LineRuleType.EXACT }, keepNext: true, children: [new ImageRun({
+            type: jenis, data: bait, transformation: { width: Math.round(w * skala), height: Math.round(h * skala) },
+            ...(aluan ? { outline: { type: 'solidFill' as const, solidFillType: 'rgb' as const, value: '000000', width: 28575 } } : {}),
+            floating: {
+              horizontalPosition: { relative: D.HorizontalPositionRelativeFrom.MARGIN, align: aluan ? D.HorizontalPositionAlign.LEFT : D.HorizontalPositionAlign.RIGHT },
+              verticalPosition: { relative: D.VerticalPositionRelativeFrom.PARAGRAPH, offset: 40000 },
+              wrap: { type: D.TextWrappingType.SQUARE, side: aluan ? D.TextWrappingSide.RIGHT : D.TextWrappingSide.LEFT }, margins: { left: aluan ? 0 : 180000, right: aluan ? 180000 : 0, top: 0, bottom: 90000 },
+            },
+          })] }))
+        } catch { /* imej rosak — langkau */ }
+      }
+      if (aluan) {
+        const { badan, penutup } = pisahPenutup(x.isi ?? '')
+        badan.forEach((t) => anak.push(new Paragraph({ alignment: t.includes('\n') ? undefined : AlignmentType.JUSTIFIED, spacing: { after: 200, line: 288 }, children: t.split('\n').map((b, i) => new TextRun({ text: b, break: i ? 1 : undefined })) })))
+        penutup.forEach((t, i) => anak.push(new Paragraph({ spacing: { before: i ? 0 : 120, after: 80 }, children: [new TextRun({ text: t, italics: true, bold: /^["“#]/.test(t) })] })))
+        continue
+      }
       for (const p of (x.isi ?? '').split(/\n\s*\n/)) {
         if (!p.trim()) continue
         const baris = p.split('\n').filter((b) => b.trim())
@@ -455,12 +494,12 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
             : new Paragraph({ alignment: AlignmentType.JUSTIFIED, spacing: { after: i === baris.length - 1 ? 120 : 0 }, children: [new TextRun({ text: b })] })))
         }
       }
-      if (x.imej) {
+      if (x.imej && !sebelah) {
         try {
           const { bait, jenis } = dataUrlKeBait(x.imej)
           const { w, h } = await saizImej(x.imej)
-          const lebar = Math.min(600, w), tinggi = Math.round((h / w) * lebar)
-          anak.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 120 }, children: [new ImageRun({ type: jenis, data: bait, transformation: { width: lebar, height: Math.min(tinggi, 820) } })] }))
+          const skala = Math.min(1, 600 / w, 820 / h)
+          anak.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 120 }, children: [new ImageRun({ type: jenis, data: bait, transformation: { width: Math.round(w * skala), height: Math.round(h * skala) } })] }))
         } catch { /* imej rosak — langkau */ }
       }
     }
@@ -472,26 +511,34 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
 
   // Carta organisasi
   anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: `1.${seksyenA.length + 1}  CARTA ORGANISASI`, color: warnaBahagian(pl, 0) })] }))
-  const kotak = (teks: string[], fill: string) => new TableCell({
-    borders: tiadaSempadan, verticalAlign: VerticalAlign.CENTER, shading: { type: ShadingType.CLEAR, fill, color: 'auto' },
+  // Sempadan putih tebal = jarak antara kad
+  const jarak = { style: BorderStyle.SINGLE, size: 48, color: 'FFFFFF' }
+  const kotak = (teks: (string | null)[], fill: string) => new TableCell({
+    borders: { top: jarak, bottom: jarak, left: jarak, right: jarak }, verticalAlign: VerticalAlign.CENTER, shading: { type: ShadingType.CLEAR, fill, color: 'auto' },
     margins: { top: 100, bottom: 100, left: 100, right: 100 },
-    children: teks.map((t, i) => new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: t, bold: i === 0, size: i === 0 ? 20 : 16, color: 'FFFFFF' })] })),
+    children: teks.filter((t) => t).map((t, i) => new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: t!, bold: i <= 1, size: i === 1 ? 20 : 18, color: 'FFFFFF' })] })),
   })
-  const n = Math.max(1, carta.cabang.length)
-  anak.push(new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    rows: [
-      new TableRow({ children: [new TableCell({ borders: tiadaSempadan, columnSpan: n, children: [
-        new Table({ alignment: AlignmentType.CENTER, width: { size: 50, type: WidthType.PERCENTAGE }, rows: [new TableRow({ children: [kotak([carta.ketua.jawatan.toUpperCase(), carta.ketua.nama], pl.utama)] })] }),
-        new Paragraph({ text: '' }),
-      ] })] }),
-      new TableRow({ children: carta.cabang.map((c) => new TableCell({ borders: tiadaSempadan, margins: { left: 60, right: 60 }, children: [
-        new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [new TableRow({ children: [kotak([c.bidang.toUpperCase(), c.pk ?? ''], warnaBahagian(pl, carta.cabang.indexOf(c) + mula))] })] }),
-      ] })) }),
-      new TableRow({ children: carta.cabang.map((c) => new TableCell({ borders: tiadaSempadan, margins: { left: 60, right: 60, top: 80 },
-        children: c.jk.map((j) => new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: `• ${j}`, size: 15 })] })) })) }),
-    ],
+  const LEBAR = 9600  // dxa
+  const jadual3 = (rows: InstanceType<typeof TableRow>[], n = 3) => new Table({ width: { size: LEBAR, type: WidthType.DXA }, columnWidths: Array.from({ length: n }, () => Math.floor(LEBAR / n)), layout: D.TableLayoutType.FIXED, rows })
+  const sela = (after = 80) => new Paragraph({ spacing: { after, line: 20, lineRule: D.LineRuleType.EXACT }, children: [] })
+  anak.push(sela(), new Table({ alignment: AlignmentType.CENTER, width: { size: 5000, type: WidthType.DXA }, columnWidths: [5000], rows: [new TableRow({ children: [kotak([carta.ketua.jawatan.toUpperCase(), carta.ketua.nama], pl.utama)] })] }), sela(160))
+  const kad = [
+    ...carta.cabang.map((c, i) => kotak([c.bidang.toUpperCase(), c.namaPk ?? '—', c.jawatanPk], warnaBahagian(pl, i + mula))),
+    ...carta.pkLain.map((x) => kotak([x.jawatan.toUpperCase(), x.nama], pl.utama)),
+  ]
+  const lajurKad = Math.min(3, Math.max(1, kad.length))
+  if (kad.length) anak.push(new Table({
+    width: { size: LEBAR, type: WidthType.DXA }, columnWidths: Array.from({ length: lajurKad }, () => Math.floor(LEBAR / lajurKad)), layout: D.TableLayoutType.FIXED,
+    rows: Array.from({ length: Math.ceil(kad.length / lajurKad) }, (_, r) => new TableRow({ cantSplit: true, children: Array.from({ length: lajurKad }, (_, c) => kad[r * lajurKad + c] ?? new TableCell({ borders: tiadaSempadan, children: [new Paragraph({ children: [] })] })) })),
   }))
+  // Senarai penuh JK setiap bidang, 3 lajur (menurun)
+  carta.cabang.forEach((c, i) => {
+    if (!c.jk.length) return
+    const baris = Math.ceil(c.jk.length / 3)
+    anak.push(new Paragraph({ keepNext: true, spacing: { before: 200, after: 60 }, shading: { type: ShadingType.CLEAR, fill: warnaBahagian(pl, i + mula), color: 'auto' }, children: [new TextRun({ text: ` ${c.bidang.toUpperCase()} (${c.jk.length})`, bold: true, size: 20, color: 'FFFFFF' })] }))
+    anak.push(jadual3([new TableRow({ cantSplit: true, children: [0, 1, 2].map((l) => new TableCell({ borders: tiadaSempadan, margins: { left: 60, right: 60 },
+      children: (() => { const isi = c.jk.slice(l * baris, (l + 1) * baris); return isi.length ? isi : [''] })().map((t) => new Paragraph({ spacing: { after: 20 }, indent: { left: 160, hanging: 160 }, children: [new TextRun({ text: t ? `• ${namaDalamCarta(t)}` : '', size: 18 })] })) })) })]))
+  })
 
   // Senarai guru & staf
   if (guru.length) {

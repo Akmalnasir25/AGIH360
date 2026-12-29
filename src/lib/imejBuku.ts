@@ -1,0 +1,39 @@
+/** Saiz imej (px) terus daripada data URL PNG/JPEG, tanpa menunggu imej dimuat. null = format tidak dikenali. */
+export function saizDataUrl(url: string): { w: number; h: number } | null {
+  try {
+    const bin = atob(url.slice(url.indexOf(',') + 1))
+    const b = (i: number) => bin.charCodeAt(i)
+    const u16 = (i: number) => (b(i) << 8) | b(i + 1)
+    if (bin.startsWith('\x89PNG')) return { w: u16(18), h: u16(22) }
+    if (b(0) !== 0xff || b(1) !== 0xd8) return null
+    for (let i = 2; i + 8 < bin.length;) {
+      if (b(i) !== 0xff) return null
+      const m = b(i + 1)
+      if (m === 0xff) { i++; continue }
+      // SOF0–SOF15 kecuali DHT (C4), JPG (C8), DAC (CC)
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: u16(i + 7), h: u16(i + 5) }
+      i += 2 + u16(i + 2)
+    }
+  } catch { /* bukan base64 yang sah */ }
+  return null
+}
+
+/** Imej seksyen diletak kecil di sebelah teks: teks pendek (apa-apa imej), atau teks sederhana jika imej menegak (cth. gambar Guru Besar). */
+export function imejSebelah(x: { isi: string | null; imej: string | null }): boolean {
+  const n = x.isi?.length ?? 0
+  if (!x.imej || !n) return false
+  if (n < 1400) return true
+  const s = n < 2400 ? saizDataUrl(x.imej) : null
+  return !!s && s.h > s.w
+}
+
+/** Seksyen kata aluan (cth. "Setitip Harapan Guru Besar"): gambar berbingkai di kiri atas, teks mengalir di sebelah dan di bawahnya. */
+export const adalahAluan = (tajuk: string) => /setitip harapan|kata[- ]?kata aluan|kata aluan|perutusan/i.test(tajuk)
+
+/** Asingkan penutup kata aluan (slogan, nama, jawatan, sekolah) daripada isi: perenggan akhir yang semua barisnya pendek. */
+export function pisahPenutup(isi: string): { badan: string[]; penutup: string[] } {
+  const ps = isi.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+  let i = ps.length
+  while (i > 1 && ps[i - 1].split('\n').every((b) => b.trim().length <= 60)) i--
+  return { badan: ps.slice(0, i), penutup: ps.slice(i).flatMap((p) => p.split('\n').map((b) => b.trim())) }
+}

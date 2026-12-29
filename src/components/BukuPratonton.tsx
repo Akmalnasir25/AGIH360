@@ -1,13 +1,14 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Konteks } from '../lib/indeks'
 import type { Sekolah, SeksyenBuku } from '../lib/types'
-import { binaCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
+import { binaCarta, namaDalamCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
 import { hex, paletIkut, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
 import { senaraiGuruBuku, tajukBab, type KumpulanGuruBuku } from '../lib/buku'
 import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
 import type { DataSekolah } from '../lib/types'
 import { susunHalaman, type BlokSusun } from '../lib/susunHalaman'
 import { adalahSurat, huraiSurat, segmenTebal } from '../lib/suratBuku'
+import { adalahAluan, imejSebelah, pisahPenutup } from '../lib/imejBuku'
 import { KepalaSurat } from './KepalaSurat'
 
 /** Data takwim untuk buku (null jika dimatikan dalam reka bentuk atau takwim kosong). */
@@ -165,8 +166,17 @@ function blokSeksyen(b: BahagianBuku, seksyen: SeksyenBuku[], s?: Sekolah): Blok
     const mulaOut = out.length
     const tajuk = <><TajukSub kod={kod} tajuk={x.tajuk} w={b.warna} /><div className="h-0.5 mb-3" style={{ background: `linear-gradient(90deg, ${hex(b.warna)}, transparent)`, ...X }} /></>
     const ps = x.isi ? perenggan(x.isi, b.warna) : []
-    if (x.imej && x.isi && x.isi.length < 1400) {
-      out.push({ key: `s${x.id}`, kod, tetap: true, baru: mulaBaru || undefined, el: <>{tajuk}<div className="grid grid-cols-[1fr_190px] gap-6 items-start"><div className="space-y-2.5">{ps.map((x) => x.el)}</div><img src={x.imej} alt="" className="w-full rounded-xl shadow-md" /></div></> })
+    if (x.imej && x.isi && imejSebelah(x) && adalahAluan(x.tajuk)) {
+      const { badan, penutup } = pisahPenutup(x.isi)
+      out.push({ key: `s${x.id}`, kod, tetap: true, baru: mulaBaru || undefined, el: <>{tajuk}<div className="pb-6 text-[13px] leading-[1.55] flow-root">
+        <img src={x.imej} alt="" className="float-left w-[200px] mr-5 mb-2 border-[3px] border-black" />
+        <div className="space-y-4">{badan.map((t, j) => <p key={j} className="whitespace-pre-wrap text-justify">{t}</p>)}</div>
+        <div className="mt-6 space-y-1.5 italic">{penutup.map((t, j) => <div key={j} className={/^["“#]/.test(t) ? 'font-bold' : ''}>{t}</div>)}</div>
+      </div></> })
+      return
+    }
+    if (x.imej && imejSebelah(x)) {
+      out.push({ key: `s${x.id}`, kod, tetap: true, baru: mulaBaru || undefined, el: <>{tajuk}<div className="grid grid-cols-[1fr_190px] gap-6 items-start pb-6"><div className="space-y-2.5">{ps.map((x) => x.el)}</div><img src={x.imej} alt="" className="w-full rounded-xl shadow-md" /></div></> })
       return
     }
     if (!ps.length) out.push({ key: `s${x.id}`, kod, el: tajuk, ikat: !!x.imej })
@@ -182,12 +192,13 @@ function blokSeksyen(b: BahagianBuku, seksyen: SeksyenBuku[], s?: Sekolah): Blok
 
 function binaBlokA(b: BahagianBuku, seksyen: SeksyenBuku[], carta: ReturnType<typeof binaCarta>, guru: KumpulanGuruBuku[], p: Palet, telefon: boolean, s?: Sekolah): Blok[] {
   const out: Blok[] = blokSeksyen(b, seksyen, s)
-  out.push({ key: 'carta', kod: b.item[seksyen.length].kod, el: <Carta carta={carta} p={p} kod={b.item[seksyen.length].kod} w={b.warna} /> })
+  out.push({ key: 'carta', kod: b.item[seksyen.length].kod, baru: true, el: <Carta carta={carta} p={p} kod={b.item[seksyen.length].kod} w={b.warna} /> })
+  carta.cabang.forEach((c, i) => { if (c.jk.length) out.push({ key: `carta-${i}`, el: <CartaBidang c={c} w={warnaBahagian(p, i + 1)} /> }) })
   const kodGuru = b.item[seksyen.length + 1]?.kod
   if (kodGuru) {
     let n = 0
     const lajur = <colgroup><col style={{ width: 30 }} /><col /><col style={{ width: 48 }} /><col style={{ width: 130 }} /><col style={{ width: 150 }} />{telefon && <col style={{ width: 92 }} />}</colgroup>
-    out.push({ key: 'g-tajuk', kod: kodGuru, ikat: true, el: <TajukSub kod={kodGuru} tajuk="Senarai Guru & Staf" w={b.warna} /> })
+    out.push({ key: 'g-tajuk', kod: kodGuru, baru: true, ikat: true, el: <TajukSub kod={kodGuru} tajuk="Senarai Guru & Staf" w={b.warna} /> })
     guru.forEach((kg, gi) => {
       const kepala = `g-kepala-${gi}`
       if (kg.bilBaru) n = 0
@@ -610,26 +621,39 @@ function TajukSub({ kod, tajuk, w, kanan }: { kod: string; tajuk: string; w: str
   )
 }
 function Carta({ carta, p, kod, w }: { carta: ReturnType<typeof binaCarta>; p: Palet; kod: string; w: string }) {
+  const kad = [
+    ...carta.cabang.map((c, i) => ({ tajuk: c.bidang, nama: c.namaPk, jawatan: c.jawatanPk, warna: warnaBahagian(p, i + 1) })),
+    ...carta.pkLain.map((x) => ({ tajuk: x.jawatan, nama: x.nama as string | null, jawatan: null as string | null, warna: p.utama })),
+  ]
   return (
-    <section className="mb-6 break-inside-avoid print:break-before-page">
+    <div className="pb-5">
       <TajukSub kod={kod} tajuk="Carta Organisasi" w={w} />
       <div className="flex justify-center mt-4">
-        <div className="rounded-2xl text-white text-center px-8 py-4 shadow-md" style={{ background: hex(p.utama), ...X }}>
-          <div className="text-[10px] font-bold tracking-widest opacity-80">{carta.ketua.jawatan.toUpperCase()}</div><div className="font-bold">{carta.ketua.nama}</div>
+        <div className="rounded-xl text-white text-center px-10 py-3" style={{ background: hex(p.utama), ...X }}>
+          <div className="text-[11px] font-bold tracking-widest">{carta.ketua.jawatan.toUpperCase()}</div><div className="text-[14px] font-bold">{carta.ketua.nama}</div>
         </div>
       </div>
-      <div className="mx-auto h-6 w-0.5" style={{ background: hex(w) }} />
-      <div className="grid gap-3 pt-6 border-t-2" style={{ borderColor: hex(w), gridTemplateColumns: `repeat(${Math.max(1, carta.cabang.length)}, minmax(0,1fr))` }}>
-        {carta.cabang.map((c, i) => (
-          <div key={c.bidang} className="rounded-xl overflow-hidden border border-slate-200">
-            <div className="px-2 py-2 text-center text-white" style={{ background: hex(warnaBahagian(p, i + 1)), ...X }}>
-              <div className="font-bold text-[10.5px] uppercase">{c.bidang}</div>{c.pk && <div className="text-[9.5px] opacity-90">{c.pk}</div>}
-            </div>
-            <ul className="p-2 text-[10px] space-y-0.5 bg-slate-50">{c.jk.slice(0, 18).map((j) => <li key={j}>• {j}</li>)}{c.jk.length > 18 && <li className="text-slate-400">+ {c.jk.length - 18} lagi</li>}</ul>
+      <div className="mx-auto h-5 w-0.5" style={{ background: hex(w), ...X }} />
+      <div className="grid gap-3 pt-4 border-t-2" style={{ borderColor: hex(w), gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, kad.length))}, minmax(0,1fr))` }}>
+        {kad.map((c) => (
+          <div key={c.tajuk + c.nama} className="rounded-lg overflow-hidden border text-center" style={{ borderColor: hex(c.warna) }}>
+            <div className="px-2 py-1.5 text-white font-bold text-[11px] uppercase tracking-wide" style={{ background: hex(c.warna), ...X }}>{c.tajuk}</div>
+            <div className="px-2 py-2 leading-snug"><div className="text-[12px] font-bold text-slate-800">{c.nama ?? '—'}</div>{c.jawatan && <div className="text-[11px] text-slate-600">{c.jawatan}</div>}</div>
           </div>
         ))}
       </div>
-    </section>
+    </div>
+  )
+}
+/** Senarai penuh JK satu bidang di bawah carta (3 lajur). */
+function CartaBidang({ c, w }: { c: ReturnType<typeof binaCarta>['cabang'][number]; w: string }) {
+  return (
+    <div className="pb-4">
+      <div className="flex justify-between rounded-md px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white" style={{ background: hex(w), ...X }}><span>{c.bidang}</span><span>{c.jk.length}</span></div>
+      <ul className="columns-3 gap-4 px-1 pt-1.5 text-[11px] leading-[15px]">
+        {c.jk.map((j, i) => <li key={i} className="break-inside-avoid pl-2.5 -indent-2.5 pb-0.5">• {namaDalamCarta(j)}</li>)}
+      </ul>
+    </div>
   )
 }
 /**
