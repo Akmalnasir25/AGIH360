@@ -8,7 +8,7 @@ import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpula
 import type { DataSekolah } from '../lib/types'
 import { susunHalaman, type BlokSusun } from '../lib/susunHalaman'
 import { adalahSurat, huraiSurat, segmenTebal } from '../lib/suratBuku'
-import { adalahAluan, adalahRangkap, halamanMelintang, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup, tulisanBesar, tutupHalaman } from '../lib/imejBuku'
+import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pelanPusing, pisahPenutup, tulisanBesar, tutupHalaman } from '../lib/imejBuku'
 import { KepalaSurat } from './KepalaSurat'
 
 /** Data takwim untuk buku (null jika dimatikan dalam reka bentuk atau takwim kosong). */
@@ -56,7 +56,6 @@ export function binaBahagian(seksyen: SeksyenBuku[], data: BidangEksport[], p: P
 // ───────────────────────── Susun atur halaman A4 bernombor ─────────────────────────
 const LEBAR = 794, TINGGI = 1123, PX = 64, PT = 64, PB = 76
 const ISI_H = TINGGI - PT - PB
-const ISI_H_LINTANG = LEBAR - PT - PB
 const LEBAR_ISI = LEBAR - PX * 2
 
 /** Bilangan item yang muat pada halaman pemisah ikut gaya; selebihnya ke halaman sambungan. */
@@ -167,8 +166,11 @@ function blokSeksyen(b: BahagianBuku, seksyen: SeksyenBuku[], s?: Sekolah): Blok
     const mulaOut = out.length
     const tajuk = <><TajukSub kod={kod} tajuk={x.tajuk} w={b.warna} /><div className="h-0.5 mb-3" style={{ background: `linear-gradient(90deg, ${hex(b.warna)}, transparent)`, ...X }} /></>
     const ps = x.isi ? perenggan(x.isi, b.warna) : []
-    if (halamanMelintang(x)) {
-      out.push({ key: `s${x.id}`, kod, tetap: true, baru: true, lintang: true, el: <>{tajuk}<img src={x.imej!} alt="" className="mx-auto w-full object-contain" style={{ height: ISI_H_LINTANG - 52 }} /></> })
+    if (pelanPusing(x)) {
+      const tinggi = ISI_H - 56
+      out.push({ key: `s${x.id}`, kod, tetap: true, baru: true, el: <>{tajuk}<div className="relative overflow-hidden" style={{ height: tinggi }}>
+        <img src={x.imej!} alt="" className="absolute left-1/2 top-1/2 max-w-none object-contain" style={{ width: tinggi, height: LEBAR_ISI, transform: 'translate(-50%, -50%) rotate(-90deg)' }} />
+      </div></> })
       selepasHalaman = true
       return
     }
@@ -309,15 +311,15 @@ function useTinggi(blok: Blok[]) {
   return { tinggi, ukuran }
 }
 
-function HalamanIsi({ s, b, ms, lintang = false, children }: { s: Sekolah; b: BahagianBuku; ms: number; lintang?: boolean; children: ReactNode }) {
+function HalamanIsi({ s, b, ms, children }: { s: Sekolah; b: BahagianBuku; ms: number; children: ReactNode }) {
   return (
-    <section className={`relative overflow-hidden bg-white shadow-card print:shadow-none break-after-page ${lintang ? 'hal-lintang shrink-0' : ''}`} style={{ width: lintang ? TINGGI : LEBAR, height: lintang ? LEBAR : TINGGI }}>
+    <section className="relative overflow-hidden bg-white shadow-card print:shadow-none break-after-page" style={{ width: LEBAR, height: TINGGI }}>
       <div className="absolute inset-x-0 top-0 flex items-center gap-3" style={{ padding: `26px ${PX}px 0` }}>
         <span className="rounded-md px-1.5 py-0.5 text-[9px] font-black text-white" style={{ background: hex(b.warna), ...X }}>{b.huruf}</span>
         <span className="text-[9px] font-bold tracking-[0.25em] uppercase" style={{ color: hex(b.warna) }}>{b.tajuk}</span>
         <span className="flex-1 h-px" style={{ background: hex(b.warna), opacity: 0.35 }} />
       </div>
-      <div className="absolute" style={{ left: PX, right: PX, top: PT, height: lintang ? ISI_H_LINTANG : ISI_H }}>{children}</div>
+      <div className="absolute" style={{ left: PX, right: PX, top: PT, height: ISI_H }}>{children}</div>
       <Kaki s={s} w={b.warna} ms={ms} />
     </section>
   )
@@ -386,8 +388,7 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
 
   return (
     <div className="relative text-[12.5px] leading-relaxed text-slate-800 font-[Arial,sans-serif]" style={X}>
-      {/* Skrin: halaman melintang dikecilkan supaya selebar halaman lain. Cetak: kertas A4 melintang sebenar. */}
-      <style>{`.hal-lintang { zoom: ${LEBAR / TINGGI} } @page lintang { size: A4 landscape; margin: 0 } @media print { .hal-lintang { zoom: 1; page: lintang } @page { size: A4; margin: 0 } main { padding: 0 !important; max-width: none !important } .break-after-page { break-after: page } }`}</style>
+      <style>{`@media print { @page { size: A4; margin: 0 } main { padding: 0 !important; max-width: none !important } .break-after-page { break-after: page } }`}</style>
       {ukuran}{ukuranJK}
       <div className="flex flex-col items-center gap-6 print:block print:gap-0 overflow-x-auto print:overflow-visible">
         <div style={{ width: LEBAR }} className="break-after-page"><Kulit s={s} p={p} reka={reka} bhg={bhg} /></div>
@@ -425,7 +426,7 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
           <Fragment key={b.huruf}>
             <div style={{ width: LEBAR }} className="break-after-page shadow-card print:shadow-none"><Pemisah s={s} p={p} gaya={reka.pemisah} b={b} no={bi + 1} ms={msItem} halaman={msPemisah} /></div>
             {sambungan.map((item, i) => <PemisahSambungan key={i} s={s} b={b} item={item} ms={msItem} halaman={msSambungan[i]} />)}
-            {halaman.map((h) => <HalamanIsi key={h.ms} s={s} b={b} ms={h.ms} lintang={h.blok.some((bl) => bl.lintang)}><div style={h.skala < 1 ? { zoom: h.skala } : undefined}>{h.blok.map((bl) => <div key={bl.key} className="flow-root">{bl.el}</div>)}</div></HalamanIsi>)}
+            {halaman.map((h) => <HalamanIsi key={h.ms} s={s} b={b} ms={h.ms}><div style={h.skala < 1 ? { zoom: h.skala } : undefined}>{h.blok.map((bl) => <div key={bl.key} className="flow-root">{bl.el}</div>)}</div></HalamanIsi>)}
           </Fragment>
         ))}
         <div style={{ width: LEBAR }} className="shadow-card print:shadow-none"><KulitBelakang s={s} p={p} reka={reka} bhg={bhg} /></div>

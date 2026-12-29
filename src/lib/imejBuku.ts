@@ -47,8 +47,8 @@ export const tutupHalaman = (tajuk: string) => halamanSendiri(tajuk) || /^lagu s
 /** Sejarah sekolah tanpa gambar yang muat satu halaman: tulisan lebih besar supaya halaman tidak nampak kosong. */
 export const tulisanBesar = (x: { tajuk: string; isi: string | null; imej: string | null }) => /^sejarah sekolah\b/i.test(x.tajuk.trim()) && !x.imej && !!x.isi && x.isi.length < 1900 && !x.isi.includes(' | ')
 
-/** Pelan (bangunan, kebakaran …) bergambar lebar tanpa teks: satu muka surat A4 melintang sendiri. */
-export function halamanMelintang(x: { tajuk: string; isi: string | null; imej: string | null }): boolean {
+/** Pelan (bangunan, kebakaran …) bergambar lebar tanpa teks: satu muka surat portrait sendiri, gambarnya dipusing 90° supaya memenuhi halaman. */
+export function pelanPusing(x: { tajuk: string; isi: string | null; imej: string | null }): boolean {
   if (!/^pelan\b/i.test(x.tajuk.trim()) || !x.imej || x.isi?.trim()) return false
   const s = saizDataUrl(x.imej)
   return !!s && s.w > s.h
