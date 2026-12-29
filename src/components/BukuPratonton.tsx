@@ -714,9 +714,9 @@ function IsiJK({ j, kod, w, gaya, p, tanpaTugas = false }: { j: JKEksport; kod: 
   if (gaya === 'jadual') return (
     <section className="mb-7 break-inside-avoid">
       <TajukSub kod={kod} tajuk={j.nama} w={w} kanan={j.kod && <span className="text-[10px] text-slate-400">{j.kod}</span>} />
-      <table className="w-full border-collapse text-[11.5px]">
-        <thead><tr style={{ background: hex(w), ...X }}><th className="border border-slate-300 px-3 py-1.5 text-left text-white w-[34%]">Jawatan</th><th colSpan={lajur} className="border border-slate-300 px-3 py-1.5 text-left text-white">Nama</th></tr></thead>
-        <tbody>{j.ahli.map((a, i) => a.tengah ? jalur(a, i) : a.tajuk ? <tr key={i}><td colSpan={2} className="border border-slate-300 px-3 py-1 font-black uppercase text-[10.5px] tracking-wide" style={{ color: hex(w), background: hex(p.lembut), ...X }}>{a.jawatan}</td></tr> : <tr key={i} className={i % 2 ? '' : 'bg-slate-50'}><td className="border border-slate-300 px-3 py-1 font-semibold align-top">{a.jawatan}</td><td colSpan={lajur} className="border border-slate-300 px-3 py-1">{nama(a)}</td></tr>)}{panitia}
+      <table className={`w-full border-collapse ${j.padat ? 'text-[11px] leading-[1.35]' : 'text-[11.5px]'}`}>
+        <thead><tr style={{ background: hex(w), ...X }}><th className="border border-slate-300 px-3 py-1.5 text-left text-white" style={{ width: j.padat ? '46%' : '34%' }}>Jawatan</th><th colSpan={lajur} className="border border-slate-300 px-3 py-1.5 text-left text-white">Nama</th></tr></thead>
+        <tbody>{j.ahli.map((a, i) => a.tengah ? jalur(a, i) : a.tajuk ? <tr key={i}><td colSpan={2} className="border border-slate-300 px-3 py-1 font-black uppercase text-[10.5px] tracking-wide" style={{ color: hex(w), background: hex(p.lembut), ...X }}>{a.jawatan}</td></tr> : <tr key={i} className={i % 2 ? '' : 'bg-slate-50'}><td className={`border border-slate-300 px-3 ${j.padat ? 'py-[2.5px]' : 'py-1'} font-semibold align-top`}>{a.jawatan}</td><td colSpan={lajur} className={`border border-slate-300 px-3 ${j.padat ? 'py-[2.5px]' : 'py-1'}`}>{nama(a)}</td></tr>)}{panitia}
           {j.ahli.length === 0 && <tr><td colSpan={2} className="border border-slate-300 px-3 py-1 italic text-slate-400">Belum ada ahli dilantik</td></tr>}</tbody>
       </table>
       {tugas}

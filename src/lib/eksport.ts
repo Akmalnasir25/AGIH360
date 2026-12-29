@@ -12,7 +12,7 @@ import { adalahSurat, huraiSurat, segmenTebal } from './suratBuku'
 
 /** Struktur senarai jawatankuasa sedia untuk dieksport */
 export interface BarisAhli { jawatan: string; nama: string[]; /** baris tajuk sub-bahagian (cth. KEBERSIHAN) — jawatan = nama bahagian */ tajuk?: boolean; /** jalur kelabu di tengah (cth. AHLI JAWATANKUASA) */ tengah?: boolean; /** jawatan hakiki, dipapar di bawah nama */ pangkat?: string }  // nama[] > 1 bila peranan sama digabung (cth AJK)
-export interface JKEksport { no: string; kod: string | null; nama: string; tahap: string; tempoh: string; ahli: BarisAhli[]; kosong: number; bidangTugas: string[]; /** jadual ringkas semua panitia (Buku Pengurusan) */ panitia?: { nama: string; ketua: string; setiausaha: string }[] }
+export interface JKEksport { no: string; kod: string | null; nama: string; tahap: string; tempoh: string; ahli: BarisAhli[]; kosong: number; bidangTugas: string[]; /** senarai nama panjang: baris rapat supaya muat satu halaman */ padat?: boolean; /** jadual ringkas semua panitia (Buku Pengurusan) */ panitia?: { nama: string; ketua: string; setiausaha: string }[] }
 export interface BidangEksport { id: string; huruf: string; nama: string; jk: JKEksport[] }
 export interface Skop { bidang?: string[]; jk?: string[] }
 /** `teksKosong`: teks bagi jawatan belum diisi (lalai "(belum diisi)"; Buku Pengurusan guna '' — ruang nama kosong). */
@@ -68,7 +68,7 @@ export function kumpul(k: Konteks, skop: Skop, p: Pilihan): BidangEksport[] {
   if (pentadbir.length) for (const b of hasil) {
     const pb = pentadbirBidang(pentadbir, b.nama)
     const panitia = senaraiPanitia(b.jk, pb)
-    b.jk = b.jk.map((j) => senaraiGuruSahaja(j.nama) ? j : { ...j, ahli: tambahPentadbir(j.ahli, pb) })
+    b.jk = b.jk.map((j) => senaraiGuruSahaja(j.nama) ? { ...j, padat: true } : { ...j, ahli: tambahPentadbir(j.ahli, pb) })
     if (panitia) b.jk.splice(b.jk.findIndex((j) => /^panitia\b/i.test(j.nama)), 0, panitia)
   }
   return hasil
