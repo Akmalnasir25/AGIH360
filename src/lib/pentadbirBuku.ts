@@ -25,6 +25,9 @@ export function pentadbirBidang(semua: Pentadbir[], bidang: string): Pentadbir[]
   return timbalan ? [semua[0], timbalan, ...semua.slice(1).filter((p) => p !== timbalan)] : semua
 }
 
+/** Senarai nama guru (bukan jawatankuasa), cth. "Guru Kelas 2027": dipapar tanpa barisan pentadbir. */
+export const senaraiGuruSahaja = (nama: string) => /^guru (kelas|pembimbing)\b/i.test(nama.trim())
+
 export const TAJUK_AHLI: BarisAhli = { jawatan: 'Ahli Jawatankuasa', nama: [], tajuk: true, tengah: true }
 
 const barisPentadbir = (pentadbir: Pentadbir[]): BarisAhli[] => pentadbir.map((p, i) => ({

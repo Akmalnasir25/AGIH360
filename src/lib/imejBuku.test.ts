@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adalahAluan, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup, saizDataUrl, tutupHalaman } from './imejBuku'
+import { adalahAluan, halamanMelintang, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup, saizDataUrl, tutupHalaman } from './imejBuku'
 import { binaCarta, kadCarta, kumpul, namaDalamCarta } from './eksport'
 import { binaDemo } from './demo'
 import { binaKonteks } from './indeks'
@@ -38,6 +38,12 @@ describe('Halaman sendiri & rangkap', () => {
     const t = ['Maklumat Sekolah', 'Sejarah Sekolah', 'Lencana Sekolah', 'Lagu Sekolah', 'Hala Tuju Sekolah', 'Ikrar']
     expect(t.filter(halamanSendiri)).toEqual(['Maklumat Sekolah', 'Sejarah Sekolah', 'Ikrar'])
     expect(t.filter(tutupHalaman)).toEqual(['Maklumat Sekolah', 'Sejarah Sekolah', 'Lagu Sekolah', 'Ikrar'])
+  })
+  it('hanya pelan bergambar lebar tanpa teks menjadi halaman melintang', () => {
+    const png = (w: number, h: number) => 'data:image/png;base64,' + btoa('\x89PNG' + '\0'.repeat(14) + String.fromCharCode(w >> 8, w & 255, 0, 0, h >> 8, h & 255))
+    const x = (tajuk: string, w: number, h: number, isi: string | null = null) => halamanMelintang({ tajuk, isi, imej: png(w, h) })
+    expect([x('Pelan Bangunan Sekolah', 1600, 971), x('Pelan Kebakaran Sekolah', 700, 900), x('Pelan Strategik', 1600, 971, 'Teks'), x('Lencana Sekolah', 900, 700)]).toEqual([true, false, false, false])
+    expect(halamanMelintang({ tajuk: 'Pelan', isi: null, imej: null })).toBe(false)
   })
   it('menghurai ikrar tanpa menghilangkan baris', () => {
     const r = huraiRangkap(`IKRAR A\n${'a'.repeat(90)}\n\n- satu\n- dua\n\nIKRAR B\nBahawasanya kami\nGuru-guru`)

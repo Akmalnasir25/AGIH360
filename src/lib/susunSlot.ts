@@ -10,6 +10,8 @@ export function pangkat(peranan: string, label?: string | null, adaPengerusi = f
   if (/penasihat/.test(n)) return 0
   if (/^pengerusi/.test(n)) return 1
   if (/naib|timbalan/.test(n)) return 2
+  // "Ketua Panitia" berketerangan (cth. "PENDIDIKAN MORAL" dalam JK PBD) = wakil panitia dalam JK, bukan ketua JK itu
+  if (/^ketua panitia/.test(n) && label?.trim() && !/^ketua/i.test(label.trim())) return 9.5
   if (/^ketua/.test(n)) return 3
   if (/penyelaras/.test(n)) return /^ketua/i.test(label ?? '') ? 3 : !adaPengerusi && !label?.trim() ? 4 : 7.5
   if (/penolong setiausaha|^pen\.? ?su/.test(n)) return 6

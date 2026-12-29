@@ -10,6 +10,8 @@ export interface BlokSusun {
   ikat?: boolean
   /** tinggi tidak mengecil dengan zoom (gambar), jadi kumpulannya tidak dimampatkan */
   tetap?: boolean
+  /** halaman A4 melintang (blok ini sahaja di halaman itu) */
+  lintang?: boolean
   /** had mampatan khusus (lalai SKALA_MIN) */
   skalaMin?: number
 }

@@ -53,6 +53,10 @@ import { pangkat, susunSlot, susunanBaharu } from './susunSlot'
 describe('susun jawatan ikut pangkat', () => {
   const nama: Record<string, string> = { a: 'AJK', s: 'Setiausaha', p: 'Pengerusi', y: 'Penyelaras', k: 'Ketua Panitia', ps: 'Penolong Setiausaha' }
   const sl = (id: string, per: string, susunan: number, bahagian: string | null = null) => ({ id, jawatankuasa_id: 'j', peranan_id: per, label: null, susunan, bahagian })
+  it('wakil panitia berketerangan (JK PBD) selepas Setiausaha, Jurulatih dan AJK', () => {
+    const p = [pangkat('Setiausaha'), pangkat('Penolong Setiausaha', 'Naib Setiausaha (Petang)'), pangkat('Jurulatih', 'Jurulatih Utama Pentaksiran'), pangkat('AJK', 'KP BM'), pangkat('Ketua Panitia', 'PENDIDIKAN MORAL')]
+    expect([...p].sort((a, b) => a - b)).toEqual(p)
+  })
   it('pangkat', () => { expect(pangkat('Ketua Panitia')).toBeLessThan(pangkat('Setiausaha')); expect(pangkat('Setiausaha')).toBeLessThan(pangkat('Penolong Setiausaha')); expect(pangkat('AJK')).toBe(9) })
   it('susun: AJK di bawah Setiausaha, bahagian dikekalkan', () => {
     const x = [sl('1', 'a', 1), sl('2', 's', 2), sl('3', 'a', 3, 'Kebersihan'), sl('4', 'y', 4, 'Kebersihan'), sl('5', 'p', 5)]

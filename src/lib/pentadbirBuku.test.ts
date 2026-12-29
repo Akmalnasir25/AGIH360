@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { binaDemo } from './demo'
 import { kumpul, type JKEksport } from './eksport'
 import { binaKonteks } from './indeks'
-import { pentadbirBidang, senaraiPanitia, TAJUK_AHLI, tambahPentadbir } from './pentadbirBuku'
+import { pentadbirBidang, senaraiGuruSahaja, senaraiPanitia, TAJUK_AHLI, tambahPentadbir } from './pentadbirBuku'
 
 const P = [{ nama: 'Gb', jawatan: 'Guru Besar' }, { nama: 'Pa', jawatan: 'PK Pentadbiran' }, { nama: 'Ph', jawatan: 'PK HEM' }]
 const b = (jawatan: string, ...nama: string[]) => ({ jawatan, nama })
@@ -33,6 +33,9 @@ describe('jadual JK dua bahagian', () => {
     expect(r.panitia).toEqual([{ nama: 'Sains', ketua: 'A', setiausaha: 'B' }, { nama: 'Sejarah', ketua: 'C', setiausaha: 'D' }])
     expect(label(r.ahli).slice(-2)).toEqual(['Setiausaha', 'Ahli Jawatankuasa'])
     expect(senaraiPanitia([jk('Panitia Sains', b('Ketua Panitia', 'A'))], P)).toBeNull()
+  })
+  it('senarai nama guru dikecualikan', () => {
+    expect(['Guru Kelas 2027', 'Guru Pembimbing Koakademik', 'Guru Bertugas Mingguan (Siaraya)', 'JK SEGAK'].filter(senaraiGuruSahaja)).toEqual(['Guru Kelas 2027', 'Guru Pembimbing Koakademik'])
   })
   it('hanya apabila tetapan dihidupkan', () => {
     const k = binaKonteks(binaDemo('SK'))
