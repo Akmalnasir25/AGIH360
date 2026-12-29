@@ -2,7 +2,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSPropertie
 import type { Konteks } from '../lib/indeks'
 import type { Sekolah, SeksyenBuku } from '../lib/types'
 import { binaCarta, kadCarta, namaDalamCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
-import { hex, paletIkut, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
+import { ayatKulit, hex, paletIkut, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
 import { senaraiGuruBuku, tajukBab, type KumpulanGuruBuku } from '../lib/buku'
 import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
 import type { DataSekolah } from '../lib/types'
@@ -471,7 +471,7 @@ function Kaki({ s, w, gelap = false, ms }: { s: Sekolah; w: string; gelap?: bool
 
 // ───────────────────────── Kulit depan ─────────────────────────
 export function Kulit({ s, p, reka, bhg }: { s: Sekolah; p: Palet; reka: RekaBuku; bhg: BahagianBuku[] }) {
-  const moto = reka.moto?.trim()
+  const { teks: moto, slogan } = ayatKulit(reka)
   const tajukBawah = (
     <div className="flex">{bhg.slice(0, 6).map((b) => (
       <div key={b.huruf} className="flex-1 px-3 py-3 text-white" style={{ background: hex(b.warna), ...X }}>
@@ -546,7 +546,7 @@ export function Kulit({ s, p, reka, bhg }: { s: Sekolah; p: Palet; reka: RekaBuk
       </div>
       <div className="absolute right-12 top-[38%]"><div className="rounded-full p-2" style={{ background: hex(p.kedua), ...X }}><Logo s={s} saiz={180} /></div></div>
       <div className="relative mt-auto px-12 pb-6">
-        {moto && <><div className="text-[9px] font-bold tracking-[0.3em] text-slate-400">MOTO SEKOLAH</div><div className="text-2xl font-bold italic font-serif" style={{ color: hex(p.utama) }}>“{moto}”</div></>}
+        {moto && <><div className="text-[9px] font-bold tracking-[0.3em] text-slate-400">{slogan ? 'SLOGAN SEKOLAH' : 'MOTO SEKOLAH'}</div><div className="text-2xl font-bold italic font-serif" style={{ color: hex(p.utama) }}>“{moto}”</div></>}
         <div className="mt-4 border-l-4 pl-3 text-[10px] text-slate-500" style={{ borderColor: hex(p.kedua) }}><b className="text-slate-700">{namaPendek(s)}</b><br />{alamat(s)}</div>
       </div>
       <div className="relative">{tajukBawah}</div>

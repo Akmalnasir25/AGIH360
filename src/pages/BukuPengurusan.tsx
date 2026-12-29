@@ -141,8 +141,9 @@ function PilihReka({ r, set }: { r: RekaBuku; set: (r: RekaBuku) => void }) {
       <Kumpulan tajuk="Teks kulit" ikon={<ScrollText size={16} />}>
         <div className="grid sm:grid-cols-2 gap-3 max-w-3xl">
           <div><label className="label">Moto sekolah</label><input className="input" value={r.moto ?? ''} onChange={(e) => set({ ...r, moto: e.target.value })} placeholder="cth. Usaha Kunci Kejayaan" /></div>
-          <div><label className="label">Slogan (kulit belakang)</label><input className="input" value={r.slogan ?? ''} onChange={(e) => set({ ...r, slogan: e.target.value })} placeholder="cth. Bergerak Seiring Mampu Bersaing" /></div>
+          <div><label className="label">Slogan</label><input className="input" value={r.slogan ?? ''} onChange={(e) => set({ ...r, slogan: e.target.value })} placeholder="cth. Bergerak Seiring Mampu Bersaing" /></div>
         </div>
+        <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-500 h-4 w-4" disabled={!r.slogan?.trim()} checked={!!r.kulitSlogan} onChange={(e) => set({ ...r, kulitSlogan: e.target.checked })} /> Papar slogan (bukan moto) pada kulit depan</label>
       </Kumpulan>
     </div>
   )

@@ -46,6 +46,8 @@ export const GAYA_ISI: { id: GayaIsi; nama: string; sub: string }[] = [
 
 export interface RekaBuku {
   palet: string; kulit: GayaKulit; pemisah: GayaPemisah; isi: GayaIsi; moto?: string; slogan?: string
+  /** Kulit depan memaparkan slogan (bukan moto) */
+  kulitSlogan?: boolean
   /** Sertakan senarai guru & staf (dijana daripada sistem) dalam Bahagian A */
   senaraiGuru?: boolean
   /** Papar no. telefon dalam senarai guru */
@@ -56,6 +58,12 @@ export interface RekaBuku {
   takwim?: boolean
 }
 export const REKA_LALAI: RekaBuku = { palet: 'gemilang', kulit: 'jalur', pemisah: 'jalur', isi: 'kad', moto: '', slogan: '', senaraiGuru: true, telefon: true, takwim: true }
+
+/** Ayat pada kulit depan: moto, atau slogan jika dipilih (dan diisi). */
+export function ayatKulit(r: RekaBuku): { teks: string; slogan: boolean } {
+  const slogan = r.kulitSlogan ? r.slogan?.trim() : ''
+  return slogan ? { teks: slogan, slogan: true } : { teks: r.moto?.trim() ?? '', slogan: false }
+}
 
 export function bacaReka(x: unknown): RekaBuku {
   const r = { ...REKA_LALAI, ...(x && typeof x === 'object' ? x as Partial<RekaBuku> : {}) }
