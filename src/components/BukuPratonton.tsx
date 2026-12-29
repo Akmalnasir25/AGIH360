@@ -91,7 +91,7 @@ function binaPerenggan(para: string, i: number, w: string): ReactNode {
     // Pecah kepada segmen: jadual (baris berpaip) dan teks biasa (subtajuk/catatan)
     const seg: { j: boolean; b: string[] }[] = []
     baris.forEach((b) => { const j = barisJadual(b); const akhir = seg[seg.length - 1]; if (akhir && akhir.j === j) akhir.b.push(b); else seg.push({ j, b: [b] }) })
-    return <div key={i} className="space-y-1.5">{seg.map((s, si) => s.j ? <JadualTeks key={si} baris={s.b} w={w} /> : (
+    return <div key={i} className="space-y-1.5 py-2">{seg.map((s, si) => s.j ? <JadualTeks key={si} baris={s.b} w={w} /> : (
       si === 0 && s.b.length === 1 && s.b[0] === s.b[0].toUpperCase() && s.b[0].length <= 60
         ? <div key={si} className="font-bold text-[12px] tracking-wide" style={{ color: hex(w) }}>{s.b[0]}</div>
         : <p key={si} className="whitespace-pre-wrap text-[11.5px]">{s.b.join('\n')}</p>
@@ -693,7 +693,13 @@ function blokJK(j: JKEksport, kod: string, key: string, w: string, gaya: RekaBuk
 }
 
 function IsiJK({ j, kod, w, gaya, p, tanpaTugas = false }: { j: JKEksport; kod: string; w: string; gaya: RekaBuku['isi']; p: Palet; tanpaTugas?: boolean }) {
-  const nama = (a: JKEksport['ahli'][number]) => a.nama.map((nm, ni) => <div key={ni} className={nm === '(belum diisi)' ? 'italic text-slate-400' : ''}>{a.nama.length > 1 ? `${ni + 1}. ` : ''}{nm}</div>)
+  const nama = (a: JKEksport['ahli'][number]) => a.nama.map((nm, ni) => <div key={ni} className={nm === '(belum diisi)' ? 'italic text-slate-400' : ''}>{a.nama.length > 1 ? `${ni + 1}. ` : ''}{nm}{a.pangkat && <div className="text-[9.5px] leading-tight text-slate-500">{a.pangkat}</div>}</div>)
+  const lajur = j.panitia ? 2 : 1
+  const jalur = (a: JKEksport['ahli'][number], i: number) => <tr key={i}><td colSpan={lajur + 1} className="border border-slate-300 px-3 py-1 text-center font-bold uppercase text-[10.5px] tracking-wide text-slate-700" style={{ background: '#d9d9d9', ...X }}>{a.jawatan}</td></tr>
+  const panitia = j.panitia && <>
+    <tr style={{ background: hex(w), ...X }}>{['Panitia', 'Ketua Panitia', 'Setiausaha'].map((t) => <th key={t} className="border border-slate-300 px-3 py-1.5 text-left text-white">{t}</th>)}</tr>
+    {j.panitia.map((x, i) => <tr key={`p${i}`} className={i % 2 ? '' : 'bg-slate-50'}><td className="border border-slate-300 px-3 py-1 font-semibold align-top">{i + 1}. {x.nama}</td><td className="border border-slate-300 px-3 py-1 w-[33%] align-top">{x.ketua}</td><td className="border border-slate-300 px-3 py-1 w-[33%] align-top">{x.setiausaha}</td></tr>)}
+  </>
   const tugas = !tanpaTugas && j.bidangTugas.length > 0 && (
     <div className="mt-2 text-[11px]"><div className="font-bold uppercase tracking-wide text-[10px]" style={{ color: hex(w) }}>Bidang tugas</div>
       <ol className="list-decimal ml-5 space-y-0.5">{j.bidangTugas.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
@@ -702,8 +708,8 @@ function IsiJK({ j, kod, w, gaya, p, tanpaTugas = false }: { j: JKEksport; kod: 
     <section className="mb-7 break-inside-avoid">
       <TajukSub kod={kod} tajuk={j.nama} w={w} kanan={j.kod && <span className="text-[10px] text-slate-400">{j.kod}</span>} />
       <table className="w-full border-collapse text-[11.5px]">
-        <thead><tr style={{ background: hex(w), ...X }}><th className="border border-slate-300 px-3 py-1.5 text-left text-white w-[34%]">Jawatan</th><th className="border border-slate-300 px-3 py-1.5 text-left text-white">Nama</th></tr></thead>
-        <tbody>{j.ahli.map((a, i) => a.tajuk ? <tr key={i}><td colSpan={2} className="border border-slate-300 px-3 py-1 font-black uppercase text-[10.5px] tracking-wide" style={{ color: hex(w), background: hex(p.lembut), ...X }}>{a.jawatan}</td></tr> : <tr key={i} className={i % 2 ? '' : 'bg-slate-50'}><td className="border border-slate-300 px-3 py-1 font-semibold align-top">{a.jawatan}</td><td className="border border-slate-300 px-3 py-1">{nama(a)}</td></tr>)}
+        <thead><tr style={{ background: hex(w), ...X }}><th className="border border-slate-300 px-3 py-1.5 text-left text-white w-[34%]">Jawatan</th><th colSpan={lajur} className="border border-slate-300 px-3 py-1.5 text-left text-white">Nama</th></tr></thead>
+        <tbody>{j.ahli.map((a, i) => a.tengah ? jalur(a, i) : a.tajuk ? <tr key={i}><td colSpan={2} className="border border-slate-300 px-3 py-1 font-black uppercase text-[10.5px] tracking-wide" style={{ color: hex(w), background: hex(p.lembut), ...X }}>{a.jawatan}</td></tr> : <tr key={i} className={i % 2 ? '' : 'bg-slate-50'}><td className="border border-slate-300 px-3 py-1 font-semibold align-top">{a.jawatan}</td><td colSpan={lajur} className="border border-slate-300 px-3 py-1">{nama(a)}</td></tr>)}{panitia}
           {j.ahli.length === 0 && <tr><td colSpan={2} className="border border-slate-300 px-3 py-1 italic text-slate-400">Belum ada ahli dilantik</td></tr>}</tbody>
       </table>
       {tugas}
@@ -720,6 +726,7 @@ function IsiJK({ j, kod, w, gaya, p, tanpaTugas = false }: { j: JKEksport; kod: 
           <span className="flex-1">{a.nama.join(', ')}</span>
         </div>
       ))}
+      {panitia && <table className="mt-1 w-full border-collapse text-[11px]"><tbody>{panitia}</tbody></table>}
       {tugas}
     </section>
   )
@@ -732,7 +739,7 @@ function IsiJK({ j, kod, w, gaya, p, tanpaTugas = false }: { j: JKEksport; kod: 
         {j.kod && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border" style={{ borderColor: hex(w), color: hex(w) }}>{j.kod}</span>}
       </div>
       <table className="w-full border-collapse text-[11.5px]"><tbody>
-        {j.ahli.map((a, i) => a.tajuk ? <tr key={i} className="border-t border-slate-100"><td colSpan={2} className="px-4 pt-2 pb-1 text-[10.5px] font-black uppercase tracking-wide" style={{ color: hex(w) }}>{a.jawatan}</td></tr> : <tr key={i} className="border-t border-slate-100"><td className="px-4 py-1.5 w-[32%] align-top font-semibold" style={{ color: hex(p.utama) }}>{a.jawatan}</td><td className="px-4 py-1.5">{nama(a)}</td></tr>)}
+        {j.ahli.map((a, i) => a.tengah ? jalur(a, i) : a.tajuk ? <tr key={i} className="border-t border-slate-100"><td colSpan={2} className="px-4 pt-2 pb-1 text-[10.5px] font-black uppercase tracking-wide" style={{ color: hex(w) }}>{a.jawatan}</td></tr> : <tr key={i} className="border-t border-slate-100"><td className="px-4 py-1.5 w-[32%] align-top font-semibold" style={{ color: hex(p.utama) }}>{a.jawatan}</td><td colSpan={lajur} className="px-4 py-1.5">{nama(a)}</td></tr>)}{panitia}
         {j.ahli.length === 0 && <tr><td colSpan={2} className="px-4 py-2 italic text-slate-400">Belum ada ahli dilantik</td></tr>}
       </tbody></table>
       {tugas && <div className="px-4 pb-3">{tugas}</div>}

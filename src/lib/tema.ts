@@ -50,6 +50,8 @@ export interface RekaBuku {
   senaraiGuru?: boolean
   /** Papar no. telefon dalam senarai guru */
   telefon?: boolean
+  /** Guru Besar & Penolong Kanan di baris teratas setiap jadual JK (paparan sahaja) */
+  pentadbirJK?: boolean
   /** Sertakan Takwim Tahunan sebagai bahagian terakhir */
   takwim?: boolean
 }

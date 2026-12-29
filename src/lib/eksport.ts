@@ -7,15 +7,16 @@ import type { Sekolah } from './types'
 import { isiKepala } from './kepala'
 import { namaKumpulan } from './kumpulan'
 import { susunSlot } from './susunSlot'
+import { pentadbirBidang, senaraiPanitia, senaraiPentadbir, tambahPentadbir } from './pentadbirBuku'
 import { adalahSurat, huraiSurat, segmenTebal } from './suratBuku'
 
 /** Struktur senarai jawatankuasa sedia untuk dieksport */
-export interface BarisAhli { jawatan: string; nama: string[]; /** baris tajuk sub-bahagian (cth. KEBERSIHAN) — jawatan = nama bahagian */ tajuk?: boolean }  // nama[] > 1 bila peranan sama digabung (cth AJK)
-export interface JKEksport { no: string; kod: string | null; nama: string; tahap: string; tempoh: string; ahli: BarisAhli[]; kosong: number; bidangTugas: string[] }
+export interface BarisAhli { jawatan: string; nama: string[]; /** baris tajuk sub-bahagian (cth. KEBERSIHAN) — jawatan = nama bahagian */ tajuk?: boolean; /** jalur kelabu di tengah (cth. AHLI JAWATANKUASA) */ tengah?: boolean; /** jawatan hakiki, dipapar di bawah nama */ pangkat?: string }  // nama[] > 1 bila peranan sama digabung (cth AJK)
+export interface JKEksport { no: string; kod: string | null; nama: string; tahap: string; tempoh: string; ahli: BarisAhli[]; kosong: number; bidangTugas: string[]; /** jadual ringkas semua panitia (Buku Pengurusan) */ panitia?: { nama: string; ketua: string; setiausaha: string }[] }
 export interface BidangEksport { id: string; huruf: string; nama: string; jk: JKEksport[] }
 export interface Skop { bidang?: string[]; jk?: string[] }
 /** `teksKosong`: teks bagi jawatan belum diisi (lalai "(belum diisi)"; Buku Pengurusan guna '' — ruang nama kosong). */
-export interface Pilihan { tunjukKosong: boolean; gabungPeranan: boolean; teksKosong?: string }
+export interface Pilihan { tunjukKosong: boolean; gabungPeranan: boolean; teksKosong?: string; /** Guru Besar & PK di baris teratas setiap JK */ pentadbirJK?: boolean }
 
 const HURUF = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const KOSONG = '(belum diisi)'
@@ -25,6 +26,7 @@ export function kumpul(k: Konteks, skop: Skop, p: Pilihan): BidangEksport[] {
   const guru = new Map(d.guru.map((g) => [g.id, g.nama]))
   const peranan = new Map(d.peranan.map((x) => [x.id, x]))
   const bidang = [...d.bidang].sort((a, b) => a.susunan - b.susunan)
+  const pentadbir = p.pentadbirJK ? senaraiPentadbir(d) : []
   const hasil: BidangEksport[] = []
   bidang.forEach((b, bi) => {
     if (skop.bidang?.length && !skop.bidang.includes(b.id)) return
@@ -63,16 +65,22 @@ export function kumpul(k: Konteks, skop: Skop, p: Pilihan): BidangEksport[] {
       }),
     })
   })
+  if (pentadbir.length) for (const b of hasil) {
+    const pb = pentadbirBidang(pentadbir, b.nama)
+    const panitia = senaraiPanitia(b.jk, pb)
+    b.jk = b.jk.map((j) => ({ ...j, ahli: tambahPentadbir(j.ahli, pb) }))
+    if (panitia) b.jk.splice(b.jk.findIndex((j) => /^panitia\b/i.test(j.nama)), 0, panitia)
+  }
   return hasil
 }
 
 /** Baris tajuk sub-bahagian JK dalam jadual Word (merentas dua lajur). */
 type DocxM = typeof import('docx')
-function barisTajukWord(D: Pick<DocxM, 'TableRow' | 'TableCell' | 'ShadingType' | 'BorderStyle' | 'Paragraph' | 'TextRun'>, nama: string, keepNext: boolean) {
+function barisTajukWord(D: Pick<DocxM, 'TableRow' | 'TableCell' | 'ShadingType' | 'BorderStyle' | 'Paragraph' | 'TextRun'>, nama: string, keepNext: boolean, tengah = false, lajur = 2) {
   const { TableRow, TableCell, ShadingType, BorderStyle, Paragraph, TextRun } = D
-  return new TableRow({ cantSplit: true, children: [new TableCell({ columnSpan: 2, shading: { type: ShadingType.CLEAR, fill: 'DCE6F2', color: 'auto' },
+  return new TableRow({ cantSplit: true, children: [new TableCell({ columnSpan: lajur, shading: { type: ShadingType.CLEAR, fill: tengah ? 'D9D9D9' : 'DCE6F2', color: 'auto' },
     borders: { top: { style: BorderStyle.SINGLE, size: 4, color: '8A9FBD' }, bottom: { style: BorderStyle.SINGLE, size: 4, color: '8A9FBD' }, left: { style: BorderStyle.SINGLE, size: 4, color: '8A9FBD' }, right: { style: BorderStyle.SINGLE, size: 4, color: '8A9FBD' } },
-    children: [new Paragraph({ keepNext, children: [new TextRun({ text: nama.toUpperCase(), bold: true, size: 19 })] })] })] })
+    children: [new Paragraph({ keepNext, alignment: tengah ? 'center' : undefined, children: [new TextRun({ text: nama.toUpperCase(), bold: true, size: 19 })] })] })] })
 }
 
 export function tajukDokumen(_s: Sekolah, data: BidangEksport[]) {
@@ -368,7 +376,7 @@ export function binaCarta(k: Konteks, data: BidangEksport[]): Carta {
       const kata = b.nama.split(' ')[0].toLowerCase()
       const pilih = calon.find((g) => (g.tag ?? '').toLowerCase().split(/[^a-z]+/).includes(kata)) ?? calon[0]
       if (pilih) guna.add(pilih.id)
-      return { bidang: b.nama, pk: pilih ? `${pilih.nama} (${pilih.tag})` : null, namaPk: pilih?.nama ?? null, jawatanPk: pilih ? jawatanPk(pilih.tag ?? null) : null, jk: b.jk.map((j) => j.nama) }
+      return { bidang: b.nama, pk: pilih ? `${pilih.nama} (${pilih.tag})` : null, namaPk: pilih?.nama ?? null, jawatanPk: pilih ? jawatanPk(pilih.tag ?? null) : null, jk: b.jk.filter((j) => !j.panitia).map((j) => j.nama) }
   })
   return {
     ketua: { jawatan: s.jawatan_ketua ?? (s.jenis === 'SK' ? 'Guru Besar' : 'Pengetua'), nama: s.nama_ketua ?? '—' },
@@ -490,17 +498,19 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
         penutup.forEach((t, i) => anak.push(new Paragraph({ spacing: { before: i ? 0 : 120, after: 80 }, children: [new TextRun({ text: t, italics: true, bold: /^["“#]/.test(t) })] })))
         continue
       }
-      for (const p of (x.isi ?? '').split(/\n\s*\n/)) {
-        if (!p.trim()) continue
+      const para = (x.isi ?? '').split(/\n\s*\n/).filter((p) => p.trim())
+      for (const [pi, p] of para.entries()) {
+        const sebelumJadual = (para[pi + 1] ?? '').split('\n').filter((b) => b.includes(' | ')).length >= 2
         const baris = p.split('\n').filter((b) => b.trim())
         if (baris.filter((b) => b.includes(' | ')).length >= 2) {
           // Baris "a | b | c" berturutan → jadual Word (baris pertama = kepala); baris lain → perenggan
           const seg: { j: boolean; b: string[] }[] = []
           baris.forEach((b) => { const j = b.includes(' | '); const akhir = seg[seg.length - 1]; if (akhir && akhir.j === j) akhir.b.push(b); else seg.push({ j, b: [b] }) })
           for (const s of seg) {
-            if (!s.j) { s.b.forEach((b) => anak.push(new Paragraph({ spacing: { before: 60, after: 60 }, children: [new TextRun({ text: b, bold: s === seg[0] && b === b.toUpperCase(), color: s === seg[0] && b === b.toUpperCase() ? warna : undefined })] }))); continue }
+            if (!s.j) { s.b.forEach((b) => anak.push(new Paragraph({ keepNext: s !== seg[seg.length - 1], spacing: { before: 60, after: 60 }, children: [new TextRun({ text: b, bold: s === seg[0] && b === b.toUpperCase(), color: s === seg[0] && b === b.toUpperCase() ? warna : undefined })] }))); continue }
             const sel = s.b.map((b) => b.split('|').map((c) => c.trim()))
             const n = Math.max(...sel.map((r) => r.length))
+            const utuh = sel.length <= 24 // jadual pendek tidak dipotong antara muka surat
             anak.push(new Table({
               width: { size: 100, type: WidthType.PERCENTAGE },
               rows: sel.map((r, ri) => new TableRow({
@@ -508,7 +518,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
                 children: Array.from({ length: n }, (_, c) => new TableCell({
                   borders: sempadan,
                   shading: ri === 0 ? { type: ShadingType.CLEAR, fill: warna, color: 'auto' } : undefined,
-                  children: [new Paragraph({ children: [new TextRun({ text: r[c] ?? '', bold: ri === 0 || c === 0, color: ri === 0 ? 'FFFFFF' : undefined, size: 19 })] })],
+                  children: [new Paragraph({ keepNext: utuh && ri < sel.length - 1, children: [new TextRun({ text: r[c] ?? '', bold: ri === 0 || c === 0, color: ri === 0 ? 'FFFFFF' : undefined, size: 19 })] })],
                 })),
               })),
             }))
@@ -521,7 +531,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
           const sub = baris[0].length <= 60 && baris[0] === baris[0].toUpperCase() && /[A-Z]/.test(baris[0])
           baris.forEach((b, i) => anak.push(sub && i === 0
             ? new Paragraph({ keepNext: true, spacing: { before: 60, after: 40 }, children: [new TextRun({ text: b, bold: true, color: warna })] })
-            : new Paragraph({ alignment: AlignmentType.JUSTIFIED, spacing: { after: i === baris.length - 1 ? 120 : 0 }, children: [new TextRun({ text: b })] })))
+            : new Paragraph({ alignment: AlignmentType.JUSTIFIED, keepNext: sebelumJadual && i === baris.length - 1, spacing: { after: i === baris.length - 1 ? 120 : 0 }, children: [new TextRun({ text: b })] })))
         }
       }
       if (x.imej && !sebelah) {
@@ -599,6 +609,11 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
     const w = warnaBahagian(pl, bi + mula)
     anak.push(new Paragraph({ children: [new PageBreak()] }))
     anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: w, color: 'auto' }, children: [new TextRun({ text: `BAB ${bi + mula + 1}: ${tajukBab(b.nama).toUpperCase()}` })] }))
+    const barisPanitia = (panitia: NonNullable<JKEksport['panitia']>, warna: string) => [['Panitia', 'Ketua Panitia', 'Setiausaha'], ...panitia.map((x, i) => [`${i + 1}. ${x.nama}`, x.ketua, x.setiausaha])].map((r, ri) => new TableRow({
+      cantSplit: true,
+      children: r.map((t, c) => new TableCell({ borders: sempadan, width: { size: [31, 35, 34][c], type: WidthType.PERCENTAGE }, shading: ri === 0 ? { type: ShadingType.CLEAR, fill: warna, color: 'auto' } : c === 0 ? { type: ShadingType.CLEAR, fill: pl.lembut, color: 'auto' } : undefined,
+        children: [new Paragraph({ keepNext: ri < panitia.length, children: [new TextRun({ text: t, bold: ri === 0 || c === 0, color: ri === 0 ? 'FFFFFF' : undefined, size: 19 })] })] })),
+    }))
     const sB = seksyen.filter((x) => x.bab !== 'am' && x.bidang_id === b.id)
     await tulisSeksyen(sB, w, bi + mula + 1)
     for (const [ji, j] of b.jk.entries()) {
@@ -606,15 +621,15 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
       anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: ji > 0 || sB.length > 0, keepNext: true, keepLines: true, spacing: { before: 240, after: 80 }, children: [new TextRun({ text: `${bi + mula + 1}.${sB.length + ji + 1}  ${j.nama}${j.kod ? `  (${j.kod})` : ''}` })] }))
       anak.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
-        rows: j.ahli.map((a, ri) => a.tajuk ? barisTajukWord(D, a.jawatan, ri < j.ahli.length - 1) : new TableRow({
+        rows: [...j.ahli.map((a, ri) => a.tajuk ? barisTajukWord(D, a.jawatan, ri < j.ahli.length - 1, a.tengah, j.panitia ? 3 : 2) : new TableRow({
           cantSplit: true,
           children: [
             new TableCell({ borders: sempadan, width: { size: 31, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: pl.lembut, color: 'auto' },
               children: [new Paragraph({ keepNext: ri < j.ahli.length - 1, children: [new TextRun({ text: a.jawatan, bold: true, size: 20 })] })] }),
-            new TableCell({ borders: sempadan, width: { size: 69, type: WidthType.PERCENTAGE },
-              children: a.nama.map((nm, ni) => new Paragraph({ keepNext: ri < j.ahli.length - 1 || ni < a.nama.length - 1, children: [new TextRun({ text: a.nama.length > 1 ? `${ni + 1}. ${nm}` : nm, size: 20 })] })) }),
+            new TableCell({ borders: sempadan, columnSpan: j.panitia ? 2 : undefined, width: { size: 69, type: WidthType.PERCENTAGE },
+              children: a.nama.map((nm, ni) => new Paragraph({ keepNext: ri < j.ahli.length - 1 || ni < a.nama.length - 1, children: [new TextRun({ text: a.nama.length > 1 ? `${ni + 1}. ${nm}` : nm, size: 20 }), ...(a.pangkat ? [new TextRun({ text: a.pangkat, size: 17, color: '5B6B82', break: 1 })] : [])] })) }),
           ],
-        })),
+        })), ...(j.panitia ? barisPanitia(j.panitia, w) : [])],
       }))
       if (j.bidangTugas.length) {
         anak.push(P('Bidang tugas:', { bold: true, size: 19, before: 120, after: 40 }))

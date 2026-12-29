@@ -24,7 +24,7 @@ export default function BukuPengurusan() {
   const r = reka ?? tersimpan
   const berubah = reka !== null && JSON.stringify(reka) !== JSON.stringify(tersimpan)
   const [sibuk, setSibuk] = useState<string | null>(null)
-  const data = useMemo(() => (k ? kumpul(k, {}, BUKU_PILIHAN) : []), [k])
+  const data = useMemo(() => (k ? kumpul(k, {}, { ...BUKU_PILIHAN, pentadbirJK: r.pentadbirJK }) : []), [k, r.pentadbirJK])
   if (!k) return null
   const d = k.data
   const seksyen = [...d.buku].sort((a, b) => a.susunan - b.susunan)
@@ -128,6 +128,10 @@ function PilihReka({ r, set }: { r: RekaBuku; set: (r: RekaBuku) => void }) {
           <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={r.senaraiGuru !== false} onChange={(e) => set({ ...r, senaraiGuru: e.target.checked })} /> Sertakan dalam Bab 1 (Pengenalan)</label>
           <label className="flex items-center gap-2"><input type="checkbox" className="accent-brand-500 h-4 w-4" disabled={r.senaraiGuru === false} checked={r.telefon !== false} onChange={(e) => set({ ...r, telefon: e.target.checked })} /> Papar no. telefon</label>
         </div>
+      </Kumpulan>
+
+      <Kumpulan tajuk="Jadual jawatankuasa" ikon={<ScrollText size={16} />} sub="Nama diambil daripada tag guru (cth. PK HEM). Untuk paparan buku sahaja; beban tugas tidak berubah.">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-500 h-4 w-4" checked={!!r.pentadbirJK} onChange={(e) => set({ ...r, pentadbirJK: e.target.checked })} /> Letak {s.jawatan_ketua ?? 'Guru Besar'} & Penolong Kanan di atas setiap JK</label>
       </Kumpulan>
 
       <Kumpulan tajuk="Takwim Tahunan" ikon={<ScrollText size={16} />} sub="Diambil terus daripada halaman Takwim: satu jadual setiap bulan (tarikh, hari, minggu persekolahan & aktiviti ikut bidang), dalam Bab Maklumat Am (bab terakhir buku).">
