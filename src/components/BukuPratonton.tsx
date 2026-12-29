@@ -3,6 +3,7 @@ import type { Konteks } from '../lib/indeks'
 import type { Sekolah, SeksyenBuku } from '../lib/types'
 import { binaCarta, kadCarta, namaDalamCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
 import HiasanHalaman from './HiasanHalaman'
+import CartaBab from './CartaBab'
 import { ayatKulit, hex, paletIkut, petik, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
 import { senaraiGuruBuku, tajukBab, type KumpulanGuruBuku } from '../lib/buku'
 import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
@@ -352,7 +353,12 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
       if (bi === 0) return binaBlokA(b, sA, carta, guru, p, telefon, s)
       if (bi === data.length + 1) return [...blokSeksyen(b, am), ...(takwim ? binaBlokTakwim({ ...b, item: b.item.slice(am.length) }, takwim, bidangT, warnaBidang) : [])]
       const bd = data[bi - 1], sB = bd ? ikut.get(bd.id) ?? [] : [], n = sB.length
-      return [...blokSeksyen(b, sB), ...(bd?.jk ?? []).flatMap((j, ji) => blokJK(j, b.item[n + ji].kod, `${b.huruf}-${j.no}`, b.warna, reka.isi, p, tinggiUkur[`ukur-${b.huruf}-${j.no}`]))]
+      const cb = bd ? carta.bab?.[bd.id] : undefined
+      // Carta induk selepas halaman pemisah; tidak bernombor supaya nombor seksyen kekal
+      const blokCarta: Blok[] = bd && cb ? [{ key: `carta-bab-${b.huruf}`, baru: true, skalaMin: 0.8, el: <CartaBab c={cb} bidang={bd.nama} w={b.warna} lembut={p.lembut} /> }] : []
+      const sek = blokSeksyen(b, sB)
+      if (blokCarta.length && sek[0]) sek[0] = { ...sek[0], baru: true }
+      return [...blokCarta, ...sek, ...(bd?.jk ?? []).flatMap((j, ji) => blokJK(j, b.item[n + ji].kod, `${b.huruf}-${j.no}`, b.warna, reka.isi, p, tinggiUkur[`ukur-${b.huruf}-${j.no}`]))]
     })
   }, [k, data, bhg, seksyen, p, denganSenarai, telefon, reka.isi, takwim, tinggiUkur])
   const semuaBlok = useMemo(() => blokBhg.flat(), [blokBhg])

@@ -17,7 +17,8 @@ export function pangkat(peranan: string, label?: string | null, adaPengerusi = f
   if (/penolong setiausaha|^pen\.? ?su/.test(n)) return 6
   if (/setiausaha/.test(n)) return 5
   if (/bendahari/.test(n)) return 7
-  if (/^ajk$|ahli/.test(n)) return 9
+  // "Semua Ketua", "Semua Guru Kelas" … = kumpulan, selepas AJK bernama
+  if (/^ajk$|ahli/.test(n)) return /^semua\b/i.test(label?.trim() ?? '') ? 9.8 : 9
   return 8
 }
 

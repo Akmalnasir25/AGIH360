@@ -114,7 +114,7 @@ function PilihReka({ r, set }: { r: RekaBuku; set: (r: RekaBuku) => void }) {
         </div>
       </Kumpulan>
 
-      <Kumpulan tajuk="Hiasan setiap muka surat" ikon={<LayoutTemplate size={16} />} sub="Latar halaman isi dalam pratonton dan PDF, ikut warna bab. Surat rasmi kekal tanpa hiasan; fail Word tidak berhias.">
+      <Kumpulan tajuk="Hiasan setiap muka surat" ikon={<LayoutTemplate size={16} />} sub="Latar halaman isi dalam pratonton, PDF dan Word, ikut warna bab. Surat rasmi kekal tanpa hiasan.">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {GAYA_HIASAN.map((g) => (
             <Pilihan key={g.id} on={(r.hiasan ?? 'tiada') === g.id} nama={g.nama} sub={g.sub} onClick={() => set({ ...r, hiasan: g.id })}>
