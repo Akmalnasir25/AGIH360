@@ -6,6 +6,7 @@ import type { Sekolah } from './types'
 import { isiKepala } from './kepala'
 import { namaKumpulan } from './kumpulan'
 import { susunSlot } from './susunSlot'
+import { adalahSurat, huraiSurat, segmenTebal } from './suratBuku'
 
 /** Struktur senarai jawatankuasa sedia untuk dieksport */
 export interface BarisAhli { jawatan: string; nama: string[]; /** baris tajuk sub-bahagian (cth. KEBERSIHAN) — jawatan = nama bahagian */ tajuk?: boolean }  // nama[] > 1 bila peranan sama digabung (cth AJK)
@@ -115,7 +116,7 @@ async function kepalaWord(s: Sekolah, mod: ModKepalaDok, lebarPx: number) {
     return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [new ImageRun({ type: jenis, data: bait, transformation: { width: lebarPx, height: Math.round((h / w) * lebarPx) } })] })]
   }
   // Format KPM: Jata Negara | KPM + maklumat sekolah | logo sekolah, dalam jadual tanpa sempadan
-  const { Table, TableRow, TableCell, WidthType, VerticalAlign } = await import('docx')
+  const { Table, TableRow, TableCell, TableLayoutType, WidthType, VerticalAlign } = await import('docx')
   const tiada = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
   const tanpa = { top: tiada, bottom: tiada, left: tiada, right: tiada, insideHorizontal: tiada, insideVertical: tiada }
   const gambar = async (url: string | null, tinggi: number, jajar: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.CENTER) => {
@@ -138,9 +139,13 @@ async function kepalaWord(s: Sekolah, mod: ModKepalaDok, lebarPx: number) {
   const baris = ['KEMENTERIAN PENDIDIKAN', ...kiri]
   const mula = baris.length - kanan.length
   const p = (t: string, saiz: number, tebal = false) => new Paragraph({ children: [new TextRun({ text: t, size: saiz, bold: tebal, font: 'Times New Roman' })] })
-  const sel = (c: ConstructorParameters<typeof TableCell>[0]) => new TableCell({ borders: tanpa, ...c })
-  // Nisbah lajur ikut contoh rasmi, diskala supaya muat ruang taip halaman (1px ≈ 15 twip)
-  const lebar = [1979, 5309, 1000, 371, 2411].map((x) => Math.floor((x * lebarPx * 15) / 11070))
+  const sel = (c: ConstructorParameters<typeof TableCell>[0]) => new TableCell({ borders: tanpa, margins: jidar, ...c })
+  // Lebar lajur tetap (1px ≈ 15 twip): jika dibiarkan autofit, Word mengecilkan lajur teks dan mematahkan nama sekolah.
+  // Lajur nilai ikut teks terpanjang (cth. e-mel, 11pt); bakinya untuk nama & alamat.
+  const jumlah = lebarPx * 15
+  const nilai = Math.min(3400, Math.max(2100, ...kanan.map(([, v]) => Math.ceil(v.length * 0.56 * 220) + 120)))
+  const lebar = [1800, jumlah - 1800 - 950 - 250 - nilai, 950, 250, nilai]
+  const jidar = { marginUnitType: WidthType.DXA, top: 0, bottom: 0, left: 60, right: 0 }
   const jata = await gambar('/jata-negara.jpg', 92)
   // Logo terapung (tidak menolak jarak baris), tengah atas blok Telefon/Faks/Email
   const logo = await (async () => {
@@ -169,7 +174,7 @@ async function kepalaWord(s: Sekolah, mod: ModKepalaDok, lebarPx: number) {
       sel({ width: { size: lebar[4], type: WidthType.DXA }, children: [p(kanan[i - mula][1], 22)] }),
     ] : []),
   ] }))
-  const jadual = new Table({ width: { size: lebar.reduce((a, b) => a + b, 0), type: WidthType.DXA }, borders: tanpa, columnWidths: lebar, rows })
+  const jadual = new Table({ width: { size: lebar.reduce((a, b) => a + b, 0), type: WidthType.DXA }, borders: tanpa, layout: TableLayoutType.FIXED, columnWidths: lebar, rows })
   return [jadual, new Paragraph({ spacing: { after: 240 }, border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'A0A0A0', space: 4 } }, children: [] })]
 }
 
@@ -388,6 +393,33 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   const tulisSeksyen = async (senarai: typeof seksyen, warna: string, bab: number) => {
     const { ImageRun } = D
     for (const [xi, x] of senarai.entries()) {
+      // Surat rasmi (cth. Surat Penurunan Kuasa): kepala surat KPM + format surat, satu halaman sendiri
+      if (adalahSurat(x.tajuk) && x.isi) {
+        if (xi > 0) anak.push(new Paragraph({ children: [new PageBreak()] }))
+        anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { before: 0, after: 240 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: 'FFFFFF', size: 2 })] }))
+        anak.push(...(await kepalaWord(s, 'logo', 647)))
+        const { tarikh, blok } = huraiSurat(x.isi)
+        const F = 'Arial', Z = 22
+        const run = (t: string, tebal = false) => segmenTebal(t).map((g) => new TextRun({ text: g.teks, bold: tebal || g.tebal, font: F, size: Z }))
+        const para = (baris: string[], o: { tebal?: boolean; after?: number; before?: number; jajar?: (typeof AlignmentType)[keyof typeof AlignmentType]; inden?: boolean } = {}) =>
+          new Paragraph({ alignment: baris.length > 1 ? undefined : o.jajar, spacing: { before: o.before ?? 0, after: o.after ?? 200, line: 300 }, indent: o.inden ? { left: 720, hanging: 720 } : undefined,
+            children: baris.flatMap((b, i) => [...(i > 0 ? [new TextRun({ text: '', break: 1 })] : []), ...run(b, o.tebal)]) })
+        anak.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 200, after: 360 }, children: [new TextRun({ text: 'SURAT PENURUNAN KUASA', bold: true, font: F, size: Z })] }))
+        for (const b of blok) {
+          if (b.jenis === 'penerima') {
+            const { TabStopType } = await import('docx')
+            anak.push(new Paragraph({ spacing: { after: 280, line: 300 }, tabStops: [{ type: TabStopType.RIGHT, position: 9700 }],
+              children: b.baris.flatMap((t, i) => [...(i > 0 ? [new TextRun({ text: '', break: 1 })] : []), ...run(t), ...(i === 0 && tarikh ? [new TextRun({ text: `\tTarikh : ${tarikh}`, font: F, size: Z })] : [])]) }))
+          } else if (b.jenis === 'perkara') anak.push(para(b.baris, { tebal: true, before: 120 }))
+          else if (b.jenis === 'bernombor') anak.push(new Paragraph({ alignment: b.baris.length > 1 ? undefined : AlignmentType.JUSTIFIED, spacing: { after: 200, line: 300 }, indent: { left: 720, hanging: 720 }, children: [new TextRun({ text: `${b.no}.\t`, font: F, size: Z }), ...b.baris.flatMap((t, i) => [...(i > 0 ? [new TextRun({ text: '', break: 1 })] : []), ...run(t)])] }))
+          else if (b.jenis === 'slogan') b.baris.forEach((t, i) => anak.push(para([t], { tebal: true, before: i === 0 ? 120 : 0 })))
+          else if (b.jenis === 'akuan') anak.push(para(b.baris, { before: 120, after: 900 }))
+          else if (b.jenis === 'tandatangan') b.baris.forEach((t, i) => anak.push(para([t], { tebal: i === 0, after: 0 })))
+          else anak.push(para(b.baris, { jajar: AlignmentType.JUSTIFIED }))
+        }
+        if (xi < senarai.length - 1) anak.push(new Paragraph({ children: [new PageBreak()] }))
+        continue
+      }
       anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: warna })] }))
       for (const p of (x.isi ?? '').split(/\n\s*\n/)) {
         if (!p.trim()) continue
@@ -416,7 +448,11 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
         } else if (baris.every((b) => /^\s*[-•]\s+/.test(b))) {
           baris.forEach((b) => anak.push(new Paragraph({ indent: { left: 360, hanging: 260 }, spacing: { after: 40 }, children: [new TextRun({ text: `•  ${b.replace(/^\s*[-•]\s+/, '')}` })] })))
         } else {
-          anak.push(new Paragraph({ alignment: AlignmentType.JUSTIFIED, spacing: { after: 120 }, children: baris.flatMap((b, i) => [new TextRun({ text: b, break: i > 0 ? 1 : 0 })]) }))
+          // Setiap baris perenggan sendiri: Word merenggangkan baris yang diakhiri "line break" dalam perenggan justify
+          const sub = baris[0].length <= 60 && baris[0] === baris[0].toUpperCase() && /[A-Z]/.test(baris[0])
+          baris.forEach((b, i) => anak.push(sub && i === 0
+            ? new Paragraph({ keepNext: true, spacing: { before: 60, after: 40 }, children: [new TextRun({ text: b, bold: true, color: warna })] })
+            : new Paragraph({ alignment: AlignmentType.JUSTIFIED, spacing: { after: i === baris.length - 1 ? 120 : 0 }, children: [new TextRun({ text: b })] })))
         }
       }
       if (x.imej) {

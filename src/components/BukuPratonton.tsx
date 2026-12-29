@@ -6,6 +6,9 @@ import { hex, paletIkut, warnaBahagian, type Palet, type RekaBuku } from '../lib
 import { senaraiGuruBuku, tajukBab, type KumpulanGuruBuku } from '../lib/buku'
 import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
 import type { DataSekolah } from '../lib/types'
+import { susunHalaman, type BlokSusun } from '../lib/susunHalaman'
+import { adalahSurat, huraiSurat, segmenTebal } from '../lib/suratBuku'
+import { KepalaSurat } from './KepalaSurat'
 
 /** Data takwim untuk buku (null jika dimatikan dalam reka bentuk atau takwim kosong). */
 export function takwimBuku(d: DataSekolah, reka: RekaBuku): BulanTakwim[] | null {
@@ -58,7 +61,7 @@ const LEBAR_ISI = LEBAR - PX * 2
 export const KAPASITI_PEMISAH: Record<RekaBuku['pemisah'], number> = { jalur: 26, geometri: 30, penuh: 20, minimal: 34 }
 const KAPASITI_SAMBUNGAN = 56
 
-interface Blok { key: string; el: ReactNode; kod?: string; ulang?: string; /** mula di halaman baharu */ baru?: boolean }
+interface Blok extends BlokSusun { el: ReactNode }
 
 /** Pecahkan teks seksyen kepada perenggan (setiap satu blok boleh berpindah ke halaman seterusnya). */
 /** Baris "a | b | c" berturutan = jadual (baris pertama = kepala). */
@@ -74,58 +77,121 @@ function JadualTeks({ baris, w }: { baris: string[]; w: string }) {
   )
 }
 
-function perenggan(isi: string, w: string): ReactNode[] {
-  return isi.split(/\n\s*\n/).map((para, i) => {
-    const baris = para.split('\n').filter((b) => b.trim())
-    if (!baris.length) return null
-    if (baris.filter(barisJadual).length >= 2) {
-      // Pecah kepada segmen: jadual (baris berpaip) dan teks biasa (subtajuk/catatan)
-      const seg: { j: boolean; b: string[] }[] = []
-      baris.forEach((b) => { const j = barisJadual(b); const akhir = seg[seg.length - 1]; if (akhir && akhir.j === j) akhir.b.push(b); else seg.push({ j, b: [b] }) })
-      return <div key={i} className="space-y-1.5">{seg.map((s, si) => s.j ? <JadualTeks key={si} baris={s.b} w={w} /> : (
-        si === 0 && s.b.length === 1 && s.b[0] === s.b[0].toUpperCase() && s.b[0].length <= 60
-          ? <div key={si} className="font-bold text-[12px] tracking-wide" style={{ color: hex(w) }}>{s.b[0]}</div>
-          : <p key={si} className="whitespace-pre-wrap text-[11.5px]">{s.b.join('\n')}</p>
-      ))}</div>
-    }
-    if (baris.every((b) => /^\s*[-•]\s+/.test(b)))
-      return <ul key={i} className="space-y-1">{baris.map((b, j) => <li key={j} className="flex gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hex(w), ...X }} /><span>{b.replace(/^\s*[-•]\s+/, '')}</span></li>)}</ul>
-    const [awal, ...lain] = baris
-    const subtajuk = awal.length <= 60 && awal === awal.toUpperCase() && /[A-Z]/.test(awal)
-    return <div key={i} className="text-justify">{subtajuk && <div className="font-bold text-[12px] tracking-wide mb-0.5" style={{ color: hex(w) }}>{awal}</div>}<p className="whitespace-pre-wrap">{(subtajuk ? lain : baris).join('\n')}</p></div>
-  }).filter(Boolean) as ReactNode[]
+/** `tajuk` = perenggan yang hanya subtajuk; mesti kekal bersama perenggan selepasnya. */
+function perenggan(isi: string, w: string): { el: ReactNode; tajuk: boolean }[] {
+  const hanyaTajuk = (para: string) => { const b = para.trim(); return !b.includes('\n') && b.length <= 60 && b === b.toUpperCase() && /[A-Z]/.test(b) }
+  return isi.split(/\n\s*\n/).map((para, i) => ({ tajuk: hanyaTajuk(para), el: binaPerenggan(para, i, w) })).filter((x) => x.el)
 }
 
-function blokSeksyen(b: BahagianBuku, seksyen: SeksyenBuku[]): Blok[] {
+function binaPerenggan(para: string, i: number, w: string): ReactNode {
+  const baris = para.split('\n').filter((b) => b.trim())
+  if (!baris.length) return null
+  if (baris.filter(barisJadual).length >= 2) {
+    // Pecah kepada segmen: jadual (baris berpaip) dan teks biasa (subtajuk/catatan)
+    const seg: { j: boolean; b: string[] }[] = []
+    baris.forEach((b) => { const j = barisJadual(b); const akhir = seg[seg.length - 1]; if (akhir && akhir.j === j) akhir.b.push(b); else seg.push({ j, b: [b] }) })
+    return <div key={i} className="space-y-1.5">{seg.map((s, si) => s.j ? <JadualTeks key={si} baris={s.b} w={w} /> : (
+      si === 0 && s.b.length === 1 && s.b[0] === s.b[0].toUpperCase() && s.b[0].length <= 60
+        ? <div key={si} className="font-bold text-[12px] tracking-wide" style={{ color: hex(w) }}>{s.b[0]}</div>
+        : <p key={si} className="whitespace-pre-wrap text-[11.5px]">{s.b.join('\n')}</p>
+    ))}</div>
+  }
+  if (baris.every((b) => /^\s*[-•]\s+/.test(b)))
+    return <ul key={i} className="space-y-1">{baris.map((b, j) => <li key={j} className="flex gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hex(w), ...X }} /><span>{b.replace(/^\s*[-•]\s+/, '')}</span></li>)}</ul>
+  const [awal, ...lain] = baris
+  const subtajuk = awal.length <= 60 && awal === awal.toUpperCase() && /[A-Z]/.test(awal)
+  return <div key={i} className="text-justify">{subtajuk && <div className="font-bold text-[12px] tracking-wide mb-0.5" style={{ color: hex(w) }}>{awal}</div>}<p className="whitespace-pre-wrap">{(subtajuk ? lain : baris).join('\n')}</p></div>
+}
+
+/** Seksyen surat (cth. Surat Penurunan Kuasa): kepala surat KPM + format surat rasmi, satu halaman penuh. */
+function SuratSeksyen({ isi, s }: { isi: string; s: Sekolah }) {
+  const { tarikh, blok } = huraiSurat(isi)
+  const teks = (t: string) => segmenTebal(t).map((g, i) => g.tebal ? <b key={i}>{g.teks}</b> : <Fragment key={i}>{g.teks}</Fragment>)
+  // Surat mesti muat satu halaman: jika lebih tinggi daripada ruang isi, kecilkan berkadar (blok tidak boleh dipecah)
+  // Guna CSS zoom (bukan transform): susun atur cetakan ikut tinggi selepas zoom, jadi tandatangan tidak terpotong dalam PDF.
+  // Lebar tetap → teks tidak mengalir semula; tinggi asal = tinggi visual ÷ zoom semasa.
+  const ref = useRef<HTMLDivElement>(null)
+  const kRef = useRef(1)
+  const [k, setK] = useState(1)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ukur = () => {
+      const asal = el.getBoundingClientRect().height / kRef.current
+      if (!asal) return
+      const baru = asal > ISI_H - 4 ? Math.max(0.8, (ISI_H - 4) / asal) : 1
+      if (Math.abs(baru - kRef.current) > 0.005) { kRef.current = baru; setK(baru) }
+    }
+    ukur()
+    const ro = new ResizeObserver(ukur); ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div>
+    <div ref={ref} className="text-black text-[14.5px] leading-[1.45] font-[Arial,Helvetica,sans-serif]" style={k < 1 ? { zoom: k, width: LEBAR_ISI } : undefined}>
+      <KepalaSurat s={s} mod="logo" />
+      <div className="mt-6 text-center font-bold underline-offset-2">SURAT PENURUNAN KUASA</div>
+      <div className="mt-8 space-y-4">
+        {blok.map((x, i) => {
+          if (x.jenis === 'penerima') return (
+            <div key={i} className="flex justify-between gap-6"><div>{x.baris.map((b, j) => <div key={j}>{teks(b)}</div>)}</div>{tarikh && <div className="whitespace-nowrap">Tarikh : {tarikh}</div>}</div>
+          )
+          if (x.jenis === 'perkara') return <div key={i} className="pt-3 font-bold">{teks(x.baris[0])}</div>
+          if (x.jenis === 'bernombor') return <div key={i} className="flex text-justify"><span className="w-12 shrink-0">{x.no}.</span><span>{x.baris.map((b, j) => <Fragment key={j}>{j > 0 && <br />}{teks(b)}</Fragment>)}</span></div>
+          if (x.jenis === 'slogan') return <div key={i} className="pt-3 space-y-3 font-bold">{x.baris.map((b, j) => <div key={j}>{teks(b)}</div>)}</div>
+          if (x.jenis === 'akuan') return <div key={i} className="pt-3 pb-12">{x.baris.map((b, j) => <div key={j}>{teks(b)}</div>)}</div>
+          if (x.jenis === 'tandatangan') return <div key={i}>{x.baris.map((b, j) => <div key={j} className={j === 0 ? 'font-bold' : ''}>{teks(b)}</div>)}</div>
+          return <div key={i} className="text-justify">{x.baris.map((b, j) => <Fragment key={j}>{j > 0 && <br />}{teks(b)}</Fragment>)}</div>
+        })}
+      </div>
+    </div>
+    </div>
+  )
+}
+
+function blokSeksyen(b: BahagianBuku, seksyen: SeksyenBuku[], s?: Sekolah): Blok[] {
   const out: Blok[] = []
+  let selepasSurat = false
   seksyen.forEach((x, i) => {
     const kod = b.item[i].kod
+    // Surat rasmi: satu halaman sendiri; seksyen selepasnya mula di halaman baharu
+    if (s && adalahSurat(x.tajuk) && x.isi) {
+      out.push({ key: `s${x.id}`, kod, baru: true, el: <SuratSeksyen isi={x.isi} s={s} /> })
+      selepasSurat = true
+      return
+    }
+    const mulaBaru = selepasSurat
+    selepasSurat = false
+    const mulaOut = out.length
     const tajuk = <><TajukSub kod={kod} tajuk={x.tajuk} w={b.warna} /><div className="h-0.5 mb-3" style={{ background: `linear-gradient(90deg, ${hex(b.warna)}, transparent)`, ...X }} /></>
     const ps = x.isi ? perenggan(x.isi, b.warna) : []
     if (x.imej && x.isi && x.isi.length < 1400) {
-      out.push({ key: `s${x.id}`, kod, el: <>{tajuk}<div className="grid grid-cols-[1fr_190px] gap-6 items-start"><div className="space-y-2.5">{ps}</div><img src={x.imej} alt="" className="w-full rounded-xl shadow-md" /></div></> })
+      out.push({ key: `s${x.id}`, kod, tetap: true, baru: mulaBaru || undefined, el: <>{tajuk}<div className="grid grid-cols-[1fr_190px] gap-6 items-start"><div className="space-y-2.5">{ps.map((x) => x.el)}</div><img src={x.imej} alt="" className="w-full rounded-xl shadow-md" /></div></> })
       return
     }
-    if (!ps.length) out.push({ key: `s${x.id}`, kod, el: tajuk })
-    ps.forEach((el, j) => out.push({ key: `s${x.id}-${j}`, kod: j === 0 ? kod : undefined, el: j === 0 ? <>{tajuk}{el}</> : el }))
-    if (x.imej) out.push({ key: `s${x.id}-img`, kod: ps.length ? undefined : kod, el: <img src={x.imej} alt="" className="mx-auto max-w-full max-h-[900px] rounded-xl border border-slate-200" /> })
+    if (!ps.length) out.push({ key: `s${x.id}`, kod, el: tajuk, ikat: !!x.imej })
+    // Tajuk + ayat pengenalan pendek (cth. sebelum jadual) juga tidak ditinggalkan sendirian di kaki halaman
+    const pendek = (x.isi ?? '').trim().split(/\n\s*\n/)[0].length <= 240
+    ps.forEach(({ el, tajuk: sub }, j) => out.push({ key: `s${x.id}-${j}`, kod: j === 0 ? kod : undefined, ikat: j < ps.length - 1 && (sub || (j === 0 && pendek)), el: j === 0 ? <>{tajuk}{el}</> : el }))
+    if (x.imej) out.push({ key: `s${x.id}-img`, tetap: true, kod: ps.length ? undefined : kod, el: <img src={x.imej} alt="" className="mx-auto max-w-full max-h-[900px] rounded-xl border border-slate-200" /> })
     out[out.length - 1] = { ...out[out.length - 1], el: <div className="pb-6">{out[out.length - 1].el}</div> }
+    if (mulaBaru && out[mulaOut]) out[mulaOut] = { ...out[mulaOut], baru: true }
   })
   return out
 }
 
-function binaBlokA(b: BahagianBuku, seksyen: SeksyenBuku[], carta: ReturnType<typeof binaCarta>, guru: KumpulanGuruBuku[], p: Palet, telefon: boolean): Blok[] {
-  const out: Blok[] = blokSeksyen(b, seksyen)
+function binaBlokA(b: BahagianBuku, seksyen: SeksyenBuku[], carta: ReturnType<typeof binaCarta>, guru: KumpulanGuruBuku[], p: Palet, telefon: boolean, s?: Sekolah): Blok[] {
+  const out: Blok[] = blokSeksyen(b, seksyen, s)
   out.push({ key: 'carta', kod: b.item[seksyen.length].kod, el: <Carta carta={carta} p={p} kod={b.item[seksyen.length].kod} w={b.warna} /> })
   const kodGuru = b.item[seksyen.length + 1]?.kod
   if (kodGuru) {
     let n = 0
     const lajur = <colgroup><col style={{ width: 30 }} /><col /><col style={{ width: 48 }} /><col style={{ width: 130 }} /><col style={{ width: 150 }} />{telefon && <col style={{ width: 92 }} />}</colgroup>
-    out.push({ key: 'g-tajuk', kod: kodGuru, el: <TajukSub kod={kodGuru} tajuk="Senarai Guru & Staf" w={b.warna} /> })
+    out.push({ key: 'g-tajuk', kod: kodGuru, ikat: true, el: <TajukSub kod={kodGuru} tajuk="Senarai Guru & Staf" w={b.warna} /> })
     guru.forEach((kg, gi) => {
       const kepala = `g-kepala-${gi}`
       if (kg.bilBaru) n = 0
-      out.push({ key: kepala, el: (
+      out.push({ key: kepala, ikat: true, el: (
         <div className="mt-3">
           <div className="text-[11px] font-black uppercase tracking-widest mb-1" style={{ color: hex(p.utama) }}>{kg.tajuk} <span className="text-slate-400">({kg.baris.length})</span></div>
           <table className="w-full table-fixed border-collapse text-[10px]">{lajur}<thead><tr className="text-white" style={{ background: hex(b.warna), ...X }}>
@@ -150,7 +216,7 @@ function binaBlokTakwim(b: BahagianBuku, bulan: BulanTakwim[], bidang: { id: str
   bulan.forEach((m, mi) => {
     const kod = b.item[mi].kod, kepala = `tk-${mi}`
     const sek = m.baris.filter((r) => r.info.status === 'sekolah').length
-    out.push({ key: kepala, kod, baru: mi > 0, el: (
+    out.push({ key: kepala, kod, baru: mi > 0, ikat: true, skalaMin: 0.93, el: (
       <div>
         <TajukSub kod={kod} tajuk={m.nama} w={b.warna} kanan={<span className="text-[10px] font-semibold text-slate-500">{sek} hari persekolahan</span>} />
         {m.tema && <p className="mb-1 text-[10px] font-bold"><span className="text-slate-500">Tema / Program: </span><span className="italic" style={{ color: hex(b.warna) }}>{m.tema.replace(/\n+/g, ' · ')}</span></p>}
@@ -181,23 +247,6 @@ function binaBlokTakwim(b: BahagianBuku, bulan: BulanTakwim[], bidang: { id: str
         </tr></tbody></table>) })
     })
   })
-  return out
-}
-
-/** Agih blok ke halaman ikut tinggi diukur. Blok "ulang" mengulang kepala jadual pada halaman baharu. */
-function agihHalaman(blok: Blok[], tinggi: Record<string, number>): Blok[][] {
-  const kepala = new Map(blok.map((b) => [b.key, b]))
-  const out: Blok[][] = [[]]
-  let h = 0
-  for (const b of blok) {
-    const t = tinggi[b.key] ?? 80
-    if ((h + t > ISI_H || b.baru) && out[out.length - 1].length) {
-      out.push([]); h = 0
-      const k = b.ulang ? kepala.get(b.ulang) : null
-      if (k) { out[out.length - 1].push({ ...k, key: `${k.key}#${out.length}`, kod: undefined }); h += tinggi[k.key] ?? 60 }
-    }
-    out[out.length - 1].push(b); h += t
-  }
   return out
 }
 
@@ -262,7 +311,7 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
     const bidangT = [...k.data.bidang].sort((a, b) => a.susunan - b.susunan)
     const warnaBidang = (id: string) => { const i = data.findIndex((x) => x.id === id); return i >= 0 ? warnaBahagian(p, i + 1) : p.utama }
     return bhg.map((b, bi) => {
-      if (bi === 0) return binaBlokA(b, sA, carta, guru, p, telefon)
+      if (bi === 0) return binaBlokA(b, sA, carta, guru, p, telefon, s)
       if (bi === data.length + 1) return [...blokSeksyen(b, am), ...(takwim ? binaBlokTakwim({ ...b, item: b.item.slice(am.length) }, takwim, bidangT, warnaBidang) : [])]
       const bd = data[bi - 1], sB = bd ? ikut.get(bd.id) ?? [] : [], n = sB.length
       return [...blokSeksyen(b, sB), ...(bd?.jk ?? []).flatMap((j, ji) => blokJK(j, b.item[n + ji].kod, `${b.huruf}-${j.no}`, b.warna, reka.isi, p, tinggiUkur[`ukur-${b.huruf}-${j.no}`]))]
@@ -295,7 +344,7 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
     for (let i = cap; i < b.item.length; i += KAPASITI_SAMBUNGAN) sambungan.push(b.item.slice(i, i + KAPASITI_SAMBUNGAN))
     const msPemisah = ms++
     const msSambungan = sambungan.map(() => ms++)
-    const halaman = agihHalaman(blokBhg[bi], tinggi).map((blok) => ({ blok, ms: ms++ }))
+    const halaman = susunHalaman(blokBhg[bi], tinggi, ISI_H).map((h) => ({ ...h, ms: ms++ }))
     return { b, bi, sambungan, msPemisah, msSambungan, halaman }
   })
   const msItem: Record<string, number> = {}
@@ -341,7 +390,7 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
           <Fragment key={b.huruf}>
             <div style={{ width: LEBAR }} className="break-after-page shadow-card print:shadow-none"><Pemisah s={s} p={p} gaya={reka.pemisah} b={b} no={bi + 1} ms={msItem} halaman={msPemisah} /></div>
             {sambungan.map((item, i) => <PemisahSambungan key={i} s={s} b={b} item={item} ms={msItem} halaman={msSambungan[i]} />)}
-            {halaman.map((h) => <HalamanIsi key={h.ms} s={s} b={b} ms={h.ms}>{h.blok.map((bl) => <div key={bl.key} className="flow-root">{bl.el}</div>)}</HalamanIsi>)}
+            {halaman.map((h) => <HalamanIsi key={h.ms} s={s} b={b} ms={h.ms}><div style={h.skala < 1 ? { zoom: h.skala } : undefined}>{h.blok.map((bl) => <div key={bl.key} className="flow-root">{bl.el}</div>)}</div></HalamanIsi>)}
           </Fragment>
         ))}
         <div style={{ width: LEBAR }} className="shadow-card print:shadow-none"><KulitBelakang s={s} p={p} reka={reka} bhg={bhg} /></div>
@@ -599,7 +648,7 @@ function blokJK(j: JKEksport, kod: string, key: string, w: string, gaya: RekaBuk
   }))
   if (j.bidangTugas.length) {
     const kt = `${key}-tt`
-    out.push({ key: kt, el: <div className={`text-[11px] font-bold uppercase tracking-wide text-[10px] ${gaya === 'kad' ? 'px-4' : ''}`} style={{ color: hex(w) }}>Bidang tugas</div> })
+    out.push({ key: kt, ikat: true, el: <div className={`text-[11px] font-bold uppercase tracking-wide text-[10px] ${gaya === 'kad' ? 'px-4' : ''}`} style={{ color: hex(w) }}>Bidang tugas</div> })
     j.bidangTugas.forEach((x, i) => out.push({ key: `${key}-t${i}`, ulang: kt, el: <ol start={i + 1} className={`list-decimal ml-5 text-[11px] ${gaya === 'kad' ? 'px-4' : ''} ${i === j.bidangTugas.length - 1 ? 'pb-4' : 'pb-0.5'}`}><li>{x}</li></ol> }))
   }
   return out
