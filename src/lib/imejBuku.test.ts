@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { adalahAluan, imejSebelah, pisahPenutup, saizDataUrl } from './imejBuku'
-import { binaCarta, kumpul, namaDalamCarta } from './eksport'
+import { binaCarta, kadCarta, kumpul, namaDalamCarta } from './eksport'
 import { binaDemo } from './demo'
 import { binaKonteks } from './indeks'
 
@@ -42,6 +42,11 @@ describe('Carta organisasi', () => {
     const c = binaCarta(k, data)
     expect(c.pkLain).toEqual([{ nama: 'PK PETANG UJIAN', jawatan: 'PK Petang' }])
     expect(c.cabang.map((x) => x.jk.length)).toEqual(data.map((b) => b.jk.length))
+    // Demo: PK Pentadbiran mengetuai Pentadbiran dan Kurikulum → satu kad sahaja
+    const kad = kadCarta(c)
+    const nama = kad.map((x) => x.nama).filter(Boolean)
+    expect(new Set(nama).size).toBe(nama.length)
+    expect(kad.map((x) => x.tajuk).join(' & ').split(' & ')).toEqual(expect.arrayContaining([...c.cabang.map((x) => x.bidang), 'PK Petang']))
     expect(namaDalamCarta('PPKI – JK PLC')).toBe('JK PLC')
   })
 })

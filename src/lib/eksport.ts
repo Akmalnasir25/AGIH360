@@ -334,6 +334,16 @@ export interface Carta {
   /** Penolong Kanan yang tidak mengetuai mana-mana bidang (cth. PK Petang) */
   pkLain: { nama: string; jawatan: string }[]
 }
+/** Kad dalam carta: bidang yang diketuai PK yang sama digabung jadi satu kad (cth. Pentadbiran & Kurikulum). warna = indeks bidang pertama, null = PK tanpa bidang. */
+export function kadCarta(c: Carta): { tajuk: string; nama: string | null; jawatan: string | null; warna: number | null }[] {
+  const kad: { bidang: string[]; nama: string | null; jawatan: string | null; warna: number }[] = []
+  c.cabang.forEach((b, i) => {
+    const sama = b.namaPk ? kad.find((k) => k.nama === b.namaPk) : undefined
+    if (sama) sama.bidang.push(b.bidang)
+    else kad.push({ bidang: [b.bidang], nama: b.namaPk, jawatan: b.jawatanPk, warna: i })
+  })
+  return [...kad.map(({ bidang, ...k }) => ({ tajuk: bidang.join(' & '), ...k })), ...c.pkLain.map((x) => ({ tajuk: x.jawatan, nama: x.nama, jawatan: null, warna: null }))]
+}
 /** Awalan "PPKI – " tidak perlu diulang di bawah tajuk Pendidikan Khas. */
 export const namaDalamCarta = (nama: string) => nama.replace(/^PPKI\s*[–-]\s*/i, '')
 
@@ -522,15 +532,14 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   const jadual3 = (rows: InstanceType<typeof TableRow>[], n = 3) => new Table({ width: { size: LEBAR, type: WidthType.DXA }, columnWidths: Array.from({ length: n }, () => Math.floor(LEBAR / n)), layout: D.TableLayoutType.FIXED, rows })
   const sela = (after = 80) => new Paragraph({ spacing: { after, line: 20, lineRule: D.LineRuleType.EXACT }, children: [] })
   anak.push(sela(), new Table({ alignment: AlignmentType.CENTER, width: { size: 5000, type: WidthType.DXA }, columnWidths: [5000], rows: [new TableRow({ children: [kotak([carta.ketua.jawatan.toUpperCase(), carta.ketua.nama], pl.utama)] })] }), sela(160))
-  const kad = [
-    ...carta.cabang.map((c, i) => kotak([c.bidang.toUpperCase(), c.namaPk ?? '—', c.jawatanPk], warnaBahagian(pl, i + mula))),
-    ...carta.pkLain.map((x) => kotak([x.jawatan.toUpperCase(), x.nama], pl.utama)),
-  ]
+  const kad = kadCarta(carta).map((c) => kotak([c.tajuk.toUpperCase(), c.nama ?? '—', c.jawatan], c.warna === null ? pl.utama : warnaBahagian(pl, c.warna + mula)))
   const lajurKad = Math.min(3, Math.max(1, kad.length))
-  if (kad.length) anak.push(new Table({
-    width: { size: LEBAR, type: WidthType.DXA }, columnWidths: Array.from({ length: lajurKad }, () => Math.floor(LEBAR / lajurKad)), layout: D.TableLayoutType.FIXED,
-    rows: Array.from({ length: Math.ceil(kad.length / lajurKad) }, (_, r) => new TableRow({ cantSplit: true, children: Array.from({ length: lajurKad }, (_, c) => kad[r * lajurKad + c] ?? new TableCell({ borders: tiadaSempadan, children: [new Paragraph({ children: [] })] })) })),
-  }))
+  // Satu jadual bagi setiap baris kad supaya baris terakhir yang tidak penuh duduk di tengah
+  for (let r = 0; r < kad.length; r += lajurKad) {
+    const baris = kad.slice(r, r + lajurKad), lebar = Math.floor(LEBAR / lajurKad)
+    if (r) anak.push(sela(0))
+    anak.push(new Table({ alignment: AlignmentType.CENTER, width: { size: lebar * baris.length, type: WidthType.DXA }, columnWidths: baris.map(() => lebar), layout: D.TableLayoutType.FIXED, rows: [new TableRow({ cantSplit: true, children: baris })] }))
+  }
   // Senarai penuh JK setiap bidang, 3 lajur (menurun)
   carta.cabang.forEach((c, i) => {
     if (!c.jk.length) return

@@ -1,7 +1,7 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Konteks } from '../lib/indeks'
 import type { Sekolah, SeksyenBuku } from '../lib/types'
-import { binaCarta, namaDalamCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
+import { binaCarta, kadCarta, namaDalamCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
 import { hex, paletIkut, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
 import { senaraiGuruBuku, tajukBab, type KumpulanGuruBuku } from '../lib/buku'
 import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
@@ -621,10 +621,7 @@ function TajukSub({ kod, tajuk, w, kanan }: { kod: string; tajuk: string; w: str
   )
 }
 function Carta({ carta, p, kod, w }: { carta: ReturnType<typeof binaCarta>; p: Palet; kod: string; w: string }) {
-  const kad = [
-    ...carta.cabang.map((c, i) => ({ tajuk: c.bidang, nama: c.namaPk, jawatan: c.jawatanPk, warna: warnaBahagian(p, i + 1) })),
-    ...carta.pkLain.map((x) => ({ tajuk: x.jawatan, nama: x.nama as string | null, jawatan: null as string | null, warna: p.utama })),
-  ]
+  const kad = kadCarta(carta).map((c) => ({ ...c, warna: c.warna === null ? p.utama : warnaBahagian(p, c.warna + 1) }))
   return (
     <div className="pb-5">
       <TajukSub kod={kod} tajuk="Carta Organisasi" w={w} />
@@ -634,9 +631,9 @@ function Carta({ carta, p, kod, w }: { carta: ReturnType<typeof binaCarta>; p: P
         </div>
       </div>
       <div className="mx-auto h-5 w-0.5" style={{ background: hex(w), ...X }} />
-      <div className="grid gap-3 pt-4 border-t-2" style={{ borderColor: hex(w), gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, kad.length))}, minmax(0,1fr))` }}>
+      <div className="flex flex-wrap justify-center gap-3 pt-4 border-t-2" style={{ borderColor: hex(w) }}>
         {kad.map((c) => (
-          <div key={c.tajuk + c.nama} className="rounded-lg overflow-hidden border text-center" style={{ borderColor: hex(c.warna) }}>
+          <div key={c.tajuk + c.nama} className="w-[calc((100%-24px)/3)] rounded-lg overflow-hidden border text-center" style={{ borderColor: hex(c.warna) }}>
             <div className="px-2 py-1.5 text-white font-bold text-[11px] uppercase tracking-wide" style={{ background: hex(c.warna), ...X }}>{c.tajuk}</div>
             <div className="px-2 py-2 leading-snug"><div className="text-[12px] font-bold text-slate-800">{c.nama ?? '—'}</div>{c.jawatan && <div className="text-[11px] text-slate-600">{c.jawatan}</div>}</div>
           </div>
