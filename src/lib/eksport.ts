@@ -820,7 +820,8 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
       ],
     },
     sections: bahagian.filter((x) => x.anak.length).map((x, i) => ({
-      properties: { type: D.SectionType.NEXT_PAGE, titlePage: i === 0, page: { margin: { top: 1000, bottom: 1000, left: 1100, right: 1100 }, ...(i === 0 ? { pageNumbers: { start: 0 } } : {}) } },
+      // Muka depan bab pada nombor genap = sebelah depan helaian (kulit bernombor 0); Word menyisip halaman kosong jika perlu
+      properties: { type: x.kulit ? D.SectionType.EVEN_PAGE : D.SectionType.NEXT_PAGE, titlePage: i === 0, page: { margin: { top: 1000, bottom: 1000, left: 1100, right: 1100 }, ...(i === 0 ? { pageNumbers: { start: 0 } } : {}) } },
       headers: { default: pengepala(x) }, footers: { default: x.kulit ? new D.Footer({ children: [new Paragraph({ children: [] })] }) : kaki }, children: x.anak,
     })),
   })

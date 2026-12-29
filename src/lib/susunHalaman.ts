@@ -15,6 +15,9 @@ export interface BlokSusun {
   /** had mampatan khusus (lalai SKALA_MIN) */
   skalaMin?: number
 }
+/** Cetakan dua belah: kulit = ms 0 (sebelah depan), jadi ms genap = depan helaian, ganjil = belakang. Benar jika satu halaman kosong perlu disisip dahulu. */
+export const perluBelakang = (ms: number, sebelah: 'depan' | 'belakang') => (ms % 2 === 0) !== (sebelah === 'depan')
+
 export interface HalamanSusun<T> { blok: T[]; skala: number }
 
 /** Teks 11px masih selesa dibaca pada 88%. */

@@ -9,7 +9,7 @@ import { ayatKulit, hex, paletIkut, petik, warnaBahagian, type Palet, type RekaB
 import { senaraiGuruBuku, tajukBab, unitBab, type KumpulanGuruBuku } from '../lib/buku'
 import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
 import type { DataSekolah } from '../lib/types'
-import { susunHalaman, type BlokSusun } from '../lib/susunHalaman'
+import { perluBelakang, susunHalaman, type BlokSusun } from '../lib/susunHalaman'
 import { adalahSurat, huraiSurat, segmenTebal } from '../lib/suratBuku'
 import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pelanPusing, pisahPenutup, tulisanBesar, tutupHalaman } from '../lib/imejBuku'
 import { KepalaSurat } from './KepalaSurat'
@@ -255,7 +255,7 @@ function binaBlokTakwim(b: BahagianBuku, bulan: BulanTakwim[], bidang: { id: str
   bulan.forEach((m, mi) => {
     const kod = b.item[mi].kod, kepala = `tk-${mi}`
     const sek = m.baris.filter((r) => r.info.status === 'sekolah').length
-    out.push({ key: kepala, kod, baru: mi > 0, ikat: true, skalaMin: 0.93, el: (
+    out.push({ key: kepala, kod, baru: true, ikat: true, skalaMin: 0.93, el: (
       <div>
         <TajukSub kod={kod} tajuk={m.nama} w={b.warna} kanan={<span className="text-[10px] font-semibold text-slate-500">{sek} hari persekolahan</span>} />
         {m.tema && <p className="mb-1 text-[10px] font-bold"><span className="text-slate-500">Tema / Program: </span><span className="italic" style={{ color: hex(b.warna) }}>{m.tema.replace(/\n+/g, ' · ')}</span></p>}
@@ -387,11 +387,16 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
     const cap = reka.kulitBab ? 0 : KAPASITI_PEMISAH[reka.pemisah]  // bermuka depan: semua item di halaman isi kandungan bab
     const sambungan: BahagianBuku['item'][] = []
     for (let i = cap; i < b.item.length; i += KAPASITI_SAMBUNGAN) sambungan.push(b.item.slice(i, i + KAPASITI_SAMBUNGAN))
+    // Cetakan dua belah: muka depan bab sentiasa di sebelah depan helaian (kulit buku = ms 0, jadi nombor genap)
+    const belakang = !!reka.kulitBab && perluBelakang(ms, 'depan')
+    if (belakang) ms++
     const msPemisah = ms++
     const msSambungan = sambungan.map(() => ms++)
     const halaman = susunHalaman(blokBhg[bi], tinggi, ISI_H).map((h) => ({ ...h, ms: ms++ }))
-    return { b, bi, sambungan, msPemisah, msSambungan, halaman }
+    return { b, bi, sambungan, msPemisah, msSambungan, halaman, belakang }
   })
+  // Kulit belakang di sebelah belakang helaian terakhir
+  const belakangAkhir = !!reka.kulitBab && perluBelakang(ms, 'belakang')
   const msItem: Record<string, number> = {}
   susun.forEach((x) => { msItem[x.b.huruf] = x.msPemisah; x.halaman.forEach((h) => h.blok.forEach((bl) => { if (bl.kod && !msItem[bl.kod]) msItem[bl.kod] = h.ms })) })
 
@@ -432,16 +437,27 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
             <Kaki s={s} w={p.aksen} ms={msToc[i]} />
           </section>
         ))}
-        {susun.map(({ b, bi, sambungan, msPemisah, msSambungan, halaman }) => (
+        {susun.map(({ b, bi, sambungan, msPemisah, msSambungan, halaman, belakang }) => (
           <Fragment key={b.huruf}>
+            {belakang && <HalamanKosong />}
             <div style={{ width: LEBAR }} className="break-after-page shadow-card print:shadow-none">{reka.kulitBab ? <KulitBab s={s} p={p} b={b} /> : <Pemisah s={s} p={p} gaya={reka.pemisah} b={b} no={bi + 1} ms={msItem} halaman={msPemisah} />}</div>
             {sambungan.map((item, i) => <PemisahSambungan key={i} s={s} b={b} item={item} ms={msItem} halaman={msSambungan[i]} label={reka.kulitBab && i === 0 ? 'ISI KANDUNGAN' : undefined} hiasan={reka.kulitBab ? <HiasanHalaman gaya={reka.hiasan} p={p} w={b.warna} no={b.huruf} /> : null} />)}
             {halaman.map((h) => <HalamanIsi key={h.ms} s={s} b={b} ms={h.ms} hiasan={h.blok.some((bl) => bl.polos) ? null : <HiasanHalaman gaya={reka.hiasan} p={p} w={b.warna} no={b.huruf} />}><div style={h.skala < 1 ? { zoom: h.skala } : undefined}>{h.blok.map((bl) => <div key={bl.key} className="flow-root">{bl.el}</div>)}</div></HalamanIsi>)}
           </Fragment>
         ))}
+        {belakangAkhir && <HalamanKosong />}
         <div style={{ width: LEBAR }} className="shadow-card print:shadow-none"><KulitBelakang s={s} p={p} reka={reka} bhg={bhg} /></div>
       </div>
     </div>
+  )
+}
+
+/** Sebelah belakang helaian yang sengaja kosong; nota hanya di skrin, tidak dicetak. */
+function HalamanKosong() {
+  return (
+    <section data-kosong className="relative overflow-hidden bg-white shadow-card print:shadow-none break-after-page flex items-center justify-center" style={{ width: LEBAR, height: TINGGI }}>
+      <span className="print:hidden text-xs text-slate-400">Halaman kosong: bab seterusnya bermula pada helaian baharu apabila dicetak dua belah</span>
+    </section>
   )
 }
 

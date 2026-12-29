@@ -39,7 +39,7 @@ export function pisahPenutup(isi: string): { badan: string[]; penutup: string[] 
 }
 
 /** Seksyen yang mendapat satu halaman sendiri (bermula di halaman baharu, dan seksyen selepasnya juga). */
-export const halamanSendiri = (tajuk: string) => /^(maklumat sekolah|sejarah sekolah|ikrar)\b/i.test(tajuk.trim())
+export const halamanSendiri = (tajuk: string) => /^(maklumat sekolah|sejarah sekolah|ikrar|jadual guru bertugas)\b/i.test(tajuk.trim())
 
 /** Seksyen selepas ini bermula di halaman baharu. Lagu berkongsi halaman dengan seksyen sebelumnya (Lencana) tetapi menutup halaman itu. */
 export const tutupHalaman = (tajuk: string) => halamanSendiri(tajuk) || /^lagu sekolah\b/i.test(tajuk.trim())
