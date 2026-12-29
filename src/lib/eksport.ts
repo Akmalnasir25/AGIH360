@@ -391,8 +391,29 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
       anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: warna })] }))
       for (const p of (x.isi ?? '').split(/\n\s*\n/)) {
         if (!p.trim()) continue
-        const baris = p.split('\n')
-        if (baris.every((b) => /^\s*[-•]\s+/.test(b))) {
+        const baris = p.split('\n').filter((b) => b.trim())
+        if (baris.filter((b) => b.includes(' | ')).length >= 2) {
+          // Baris "a | b | c" berturutan → jadual Word (baris pertama = kepala); baris lain → perenggan
+          const seg: { j: boolean; b: string[] }[] = []
+          baris.forEach((b) => { const j = b.includes(' | '); const akhir = seg[seg.length - 1]; if (akhir && akhir.j === j) akhir.b.push(b); else seg.push({ j, b: [b] }) })
+          for (const s of seg) {
+            if (!s.j) { s.b.forEach((b) => anak.push(new Paragraph({ spacing: { before: 60, after: 60 }, children: [new TextRun({ text: b, bold: s === seg[0] && b === b.toUpperCase(), color: s === seg[0] && b === b.toUpperCase() ? warna : undefined })] }))); continue }
+            const sel = s.b.map((b) => b.split('|').map((c) => c.trim()))
+            const n = Math.max(...sel.map((r) => r.length))
+            anak.push(new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: sel.map((r, ri) => new TableRow({
+                tableHeader: ri === 0, cantSplit: true,
+                children: Array.from({ length: n }, (_, c) => new TableCell({
+                  borders: sempadan,
+                  shading: ri === 0 ? { type: ShadingType.CLEAR, fill: warna, color: 'auto' } : undefined,
+                  children: [new Paragraph({ children: [new TextRun({ text: r[c] ?? '', bold: ri === 0 || c === 0, color: ri === 0 ? 'FFFFFF' : undefined, size: 19 })] })],
+                })),
+              })),
+            }))
+            anak.push(new Paragraph({ spacing: { after: 60 }, children: [] }))
+          }
+        } else if (baris.every((b) => /^\s*[-•]\s+/.test(b))) {
           baris.forEach((b) => anak.push(new Paragraph({ indent: { left: 360, hanging: 260 }, spacing: { after: 40 }, children: [new TextRun({ text: `•  ${b.replace(/^\s*[-•]\s+/, '')}` })] })))
         } else {
           anak.push(new Paragraph({ alignment: AlignmentType.JUSTIFIED, spacing: { after: 120 }, children: baris.flatMap((b, i) => [new TextRun({ text: b, break: i > 0 ? 1 : 0 })]) }))
@@ -469,7 +490,8 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
     const sB = seksyen.filter((x) => x.bab !== 'am' && x.bidang_id === b.id)
     await tulisSeksyen(sB, w, bi + mula + 1)
     for (const [ji, j] of b.jk.entries()) {
-      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, keepLines: true, spacing: { before: 240, after: 80 }, children: [new TextRun({ text: `${bi + mula + 1}.${sB.length + ji + 1}  ${j.nama}${j.kod ? `  (${j.kod})` : ''}` })] }))
+      // Satu JK satu muka surat (JK panjang bersambung secara semula jadi ke halaman berikutnya)
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: ji > 0 || sB.length > 0, keepNext: true, keepLines: true, spacing: { before: 240, after: 80 }, children: [new TextRun({ text: `${bi + mula + 1}.${sB.length + ji + 1}  ${j.nama}${j.kod ? `  (${j.kod})` : ''}` })] }))
       anak.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: j.ahli.map((a, ri) => a.tajuk ? barisTajukWord(D, a.jawatan, ri < j.ahli.length - 1) : new TableRow({

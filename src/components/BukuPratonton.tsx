@@ -61,10 +61,33 @@ const KAPASITI_SAMBUNGAN = 56
 interface Blok { key: string; el: ReactNode; kod?: string; ulang?: string; /** mula di halaman baharu */ baru?: boolean }
 
 /** Pecahkan teks seksyen kepada perenggan (setiap satu blok boleh berpindah ke halaman seterusnya). */
+/** Baris "a | b | c" berturutan = jadual (baris pertama = kepala). */
+export const barisJadual = (b: string) => b.includes(' | ')
+function JadualTeks({ baris, w }: { baris: string[]; w: string }) {
+  const [kepala, ...isi] = baris.map((b) => b.split('|').map((c) => c.trim()))
+  const n = Math.max(...[kepala, ...isi].map((r) => r.length))
+  return (
+    <table className="w-full border-collapse text-[11px] leading-snug">
+      <thead><tr style={{ background: hex(w), ...X }}>{Array.from({ length: n }, (_, c) => <th key={c} className="border border-slate-300 px-2 py-1.5 text-left text-white font-bold">{kepala[c] ?? ''}</th>)}</tr></thead>
+      <tbody>{isi.map((r, ri) => <tr key={ri} className={ri % 2 ? 'bg-slate-50' : ''}>{Array.from({ length: n }, (_, c) => <td key={c} className={`border border-slate-300 px-2 py-1 align-top ${c === 0 ? 'font-semibold' : ''}`}>{r[c] ?? ''}</td>)}</tr>)}</tbody>
+    </table>
+  )
+}
+
 function perenggan(isi: string, w: string): ReactNode[] {
   return isi.split(/\n\s*\n/).map((para, i) => {
     const baris = para.split('\n').filter((b) => b.trim())
     if (!baris.length) return null
+    if (baris.filter(barisJadual).length >= 2) {
+      // Pecah kepada segmen: jadual (baris berpaip) dan teks biasa (subtajuk/catatan)
+      const seg: { j: boolean; b: string[] }[] = []
+      baris.forEach((b) => { const j = barisJadual(b); const akhir = seg[seg.length - 1]; if (akhir && akhir.j === j) akhir.b.push(b); else seg.push({ j, b: [b] }) })
+      return <div key={i} className="space-y-1.5">{seg.map((s, si) => s.j ? <JadualTeks key={si} baris={s.b} w={w} /> : (
+        si === 0 && s.b.length === 1 && s.b[0] === s.b[0].toUpperCase() && s.b[0].length <= 60
+          ? <div key={si} className="font-bold text-[12px] tracking-wide" style={{ color: hex(w) }}>{s.b[0]}</div>
+          : <p key={si} className="whitespace-pre-wrap text-[11.5px]">{s.b.join('\n')}</p>
+      ))}</div>
+    }
     if (baris.every((b) => /^\s*[-•]\s+/.test(b)))
       return <ul key={i} className="space-y-1">{baris.map((b, j) => <li key={j} className="flex gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hex(w), ...X }} /><span>{b.replace(/^\s*[-•]\s+/, '')}</span></li>)}</ul>
     const [awal, ...lain] = baris
@@ -226,6 +249,12 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
   const telefon = reka.telefon !== false
   const takwim = useMemo(() => takwimBuku(k.data, reka), [k, reka])
   const bhg = useMemo(() => binaBahagian(seksyen, data, p, denganSenarai, takwim ? { tahun: s.tahun_semasa } : null), [seksyen, data, p, denganSenarai, takwim, s.tahun_semasa])
+  // Ukur jadual ahli setiap JK (penuh, tanpa bidang tugas) untuk tentukan perlu dipecah ke halaman kedua
+  const blokUkur = useMemo(() => bhg.flatMap((b, bi) => {
+    const bd = bi > 0 && bi <= data.length ? data[bi - 1] : null
+    return (bd?.jk ?? []).map((j): Blok => ({ key: `ukur-${b.huruf}-${j.no}`, el: <IsiJK j={j} kod="" w={b.warna} gaya={reka.isi} p={p} tanpaTugas /> }))
+  }), [bhg, data, reka.isi, p])
+  const { tinggi: tinggiUkur, ukuran: ukuranJK } = useTinggi(blokUkur)
   const blokBhg = useMemo(() => {
     const carta = binaCarta(k, data)
     const guru = denganSenarai ? senaraiGuruBuku(k.data) : []
@@ -236,9 +265,9 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
       if (bi === 0) return binaBlokA(b, sA, carta, guru, p, telefon)
       if (bi === data.length + 1) return [...blokSeksyen(b, am), ...(takwim ? binaBlokTakwim({ ...b, item: b.item.slice(am.length) }, takwim, bidangT, warnaBidang) : [])]
       const bd = data[bi - 1], sB = bd ? ikut.get(bd.id) ?? [] : [], n = sB.length
-      return [...blokSeksyen(b, sB), ...(bd?.jk ?? []).map((j, ji): Blok => ({ key: `${b.huruf}-${j.no}`, kod: b.item[n + ji].kod, el: <IsiJK j={j} kod={b.item[n + ji].kod} w={b.warna} gaya={reka.isi} p={p} /> }))]
+      return [...blokSeksyen(b, sB), ...(bd?.jk ?? []).flatMap((j, ji) => blokJK(j, b.item[n + ji].kod, `${b.huruf}-${j.no}`, b.warna, reka.isi, p, tinggiUkur[`ukur-${b.huruf}-${j.no}`]))]
     })
-  }, [k, data, bhg, seksyen, p, denganSenarai, telefon, reka.isi, takwim])
+  }, [k, data, bhg, seksyen, p, denganSenarai, telefon, reka.isi, takwim, tinggiUkur])
   const semuaBlok = useMemo(() => blokBhg.flat(), [blokBhg])
   const { tinggi, ukuran } = useTinggi(semuaBlok)
 
@@ -275,7 +304,7 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
   return (
     <div className="relative text-[12.5px] leading-relaxed text-slate-800 font-[Arial,sans-serif]" style={X}>
       <style>{`@media print { @page { size: A4; margin: 0 } main { padding: 0 !important; max-width: none !important } .break-after-page { break-after: page } }`}</style>
-      {ukuran}
+      {ukuran}{ukuranJK}
       <div className="flex flex-col items-center gap-6 print:block print:gap-0 overflow-x-auto">
         <div style={{ width: LEBAR }} className="break-after-page"><Kulit s={s} p={p} reka={reka} bhg={bhg} /></div>
         {tocHalaman.map((hal, i) => (
@@ -554,9 +583,31 @@ function Carta({ carta, p, kod, w }: { carta: ReturnType<typeof binaCarta>; p: P
     </section>
   )
 }
-function IsiJK({ j, kod, w, gaya, p }: { j: JKEksport; kod: string; w: string; gaya: RekaBuku['isi']; p: Palet }) {
+/**
+ * Blok satu JK: setiap JK bermula di halaman baharu. Jadual ahli yang melebihi satu halaman dipecah
+ * (bahagian seterusnya bertajuk "sambungan"); bidang tugas dipecah ikut item supaya boleh bersambung ke halaman berikutnya.
+ */
+function blokJK(j: JKEksport, kod: string, key: string, w: string, gaya: RekaBuku['isi'], p: Palet, hPenuh?: number): Blok[] {
+  const had = ISI_H - 90
+  const bil = hPenuh && hPenuh > ISI_H - 20 ? Math.ceil(hPenuh / had) : 1
+  const saiz = Math.ceil(j.ahli.length / bil) || 1
+  const bahagian: JKEksport['ahli'][] = []
+  for (let i = 0; i < Math.max(1, j.ahli.length); i += saiz) bahagian.push(j.ahli.slice(i, i + saiz))
+  const out: Blok[] = bahagian.map((ahli, pi) => ({
+    key: pi ? `${key}~${pi}` : key, kod: pi ? undefined : kod, baru: pi === 0,
+    el: <IsiJK j={{ ...j, ahli, nama: pi ? `${j.nama} (sambungan)` : j.nama }} kod={kod} w={w} gaya={gaya} p={p} tanpaTugas />,
+  }))
+  if (j.bidangTugas.length) {
+    const kt = `${key}-tt`
+    out.push({ key: kt, el: <div className={`text-[11px] font-bold uppercase tracking-wide text-[10px] ${gaya === 'kad' ? 'px-4' : ''}`} style={{ color: hex(w) }}>Bidang tugas</div> })
+    j.bidangTugas.forEach((x, i) => out.push({ key: `${key}-t${i}`, ulang: kt, el: <ol start={i + 1} className={`list-decimal ml-5 text-[11px] ${gaya === 'kad' ? 'px-4' : ''} ${i === j.bidangTugas.length - 1 ? 'pb-4' : 'pb-0.5'}`}><li>{x}</li></ol> }))
+  }
+  return out
+}
+
+function IsiJK({ j, kod, w, gaya, p, tanpaTugas = false }: { j: JKEksport; kod: string; w: string; gaya: RekaBuku['isi']; p: Palet; tanpaTugas?: boolean }) {
   const nama = (a: JKEksport['ahli'][number]) => a.nama.map((nm, ni) => <div key={ni} className={nm === '(belum diisi)' ? 'italic text-slate-400' : ''}>{a.nama.length > 1 ? `${ni + 1}. ` : ''}{nm}</div>)
-  const tugas = j.bidangTugas.length > 0 && (
+  const tugas = !tanpaTugas && j.bidangTugas.length > 0 && (
     <div className="mt-2 text-[11px]"><div className="font-bold uppercase tracking-wide text-[10px]" style={{ color: hex(w) }}>Bidang tugas</div>
       <ol className="list-decimal ml-5 space-y-0.5">{j.bidangTugas.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
   )
