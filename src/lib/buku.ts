@@ -5,9 +5,22 @@ import { barisAlamat } from './kepala'
 const FALSAFAH = `FALSAFAH PENDIDIKAN KEBANGSAAN
 Pendidikan di Malaysia adalah suatu usaha berterusan ke arah memperkembangkan lagi potensi individu secara menyeluruh dan bersepadu untuk mewujudkan insan yang seimbang dan harmonis dari segi intelek, rohani, emosi dan jasmani berdasarkan kepercayaan dan kepatuhan kepada Tuhan. Usaha ini adalah bagi melahirkan rakyat Malaysia yang berilmu pengetahuan, berketerampilan, berakhlak mulia, bertanggungjawab dan berkeupayaan mencapai kesejahteraan diri, serta memberi sumbangan terhadap keharmonian dan kemakmuran keluarga, masyarakat dan negara.`
 
-const VISI_KPM = `VISI DAN MISI KPM
-Visi: Pendidikan Berkualiti, Insan Terdidik, Negara Sejahtera.
-Misi: Melestarikan Sistem Pendidikan yang Berkualiti untuk Membangunkan Potensi Individu bagi Memenuhi Aspirasi Negara.`
+const VISI_KPM = `WAWASAN KPM
+Pendidikan Bermutu, Insan Terdidik, Negara Sejahtera.
+
+HALA TUJU KPM
+Melestarikan sistem pendidikan yang berkualiti untuk membangunkan potensi individu bagi memenuhi aspirasi negara.
+
+MATLAMAT RPM 2026 – 2035
+Melahirkan insan sejahtera yang beradab, berilmu, berkemahiran, berdaya tahan dan berkeyakinan yang berteraskan Falsafah Pendidikan Kebangsaan.
+
+TUMPUAN RPM 2026 – 2035
+Tumpuan RPM 2026 – 2035 adalah:
+
+- Mutu
+- Akses dan Ekuiti
+- Ketersediaan Sumber dan Kecekapan
+- Keluwesan dan Kemampanan`
 
 const IKRAR = `IKRAR PENJAWAT AWAM
 Kami yang telah dilantik berkhidmat dengan Kerajaan Malaysia membuat ikrar di sini bahawa semasa dan selagi kami berkhidmat dengan Kerajaan, kami akan patuh dengan mengamalkan teras-teras perkhidmatan semasa menjalankan tugas. Ke arah ini kami:

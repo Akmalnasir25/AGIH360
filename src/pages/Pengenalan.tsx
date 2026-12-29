@@ -38,7 +38,7 @@ export function KandunganPengenalan() {
       </div>
 
       {senarai.length === 0 ? (
-        <div className="kad"><Kosong ikon={<BookOpen />} tajuk="Belum ada seksyen" teks="Templat sedia diisi: maklumat sekolah daripada sistem, Falsafah Pendidikan Kebangsaan, Visi & Misi KPM dan Ikrar. Anda hanya lengkapkan bahagian bertanda [isi …].">
+        <div className="kad"><Kosong ikon={<BookOpen />} tajuk="Belum ada seksyen" teks="Templat sedia diisi: maklumat sekolah daripada sistem, Falsafah Pendidikan Kebangsaan, Wawasan KPM, RPM 2026–2035 dan Ikrar. Anda hanya lengkapkan bahagian bertanda [isi …].">
           <button onClick={mulaTemplat} className="btn-utama"><Sparkles size={16} /> Guna templat</button>
         </Kosong></div>
       ) : (
