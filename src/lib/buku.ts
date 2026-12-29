@@ -110,6 +110,16 @@ export function senaraiGuruBuku(d: { guru: import('./types').Guru[]; gred: impor
 }
 
 /** Tajuk bab bagi bidang, ikut format Buku Pengurusan TS25 (cth. Pentadbiran → Pengurusan Organisasi). */
+/** Nama unit pada muka depan bab, cth. "Unit HEM"; null bagi bab yang bukan bidang. */
+export function unitBab(tajuk: string): string | null {
+  if (/organisasi|pentadbiran/i.test(tajuk)) return 'Unit Pentadbiran'
+  if (/hal ehwal|\bhem\b/i.test(tajuk)) return 'Unit HEM'
+  if (/kokurikulum/i.test(tajuk)) return 'Unit Kokurikulum'
+  if (/kurikulum/i.test(tajuk)) return 'Unit Kurikulum'
+  if (/ppki|pendidikan khas/i.test(tajuk)) return 'Unit Pendidikan Khas'
+  return null
+}
+
 export function tajukBab(nama: string) {
   if (/^pengurusan/i.test(nama)) return nama
   if (/pentadbiran/i.test(nama)) return 'Pengurusan Organisasi'

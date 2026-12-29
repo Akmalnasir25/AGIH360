@@ -1,10 +1,12 @@
 import type { GayaHiasan, Palet } from './tema'
 
-/** Hiasan muka surat (SVG yang sama dengan pratonton) sebagai PNG A4 untuk latar fail Word. Null jika tiada hiasan. */
-export async function imejHiasan(gaya: GayaHiasan | undefined, p: Palet, w: string, no?: string): Promise<Uint8Array | null> {
-  if (!gaya || gaya === 'tiada' || typeof document === 'undefined') return null
-  const [{ createElement }, { renderToStaticMarkup }, { default: HiasanHalaman }] = await Promise.all([import('react'), import('react-dom/server'), import('../components/HiasanHalaman')])
-  const svg = renderToStaticMarkup(createElement(HiasanHalaman, { gaya, p, w, no })).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1588" height="2246" ')
+type Lukisan = (h: typeof import('react').createElement) => Promise<import('react').ReactElement>
+
+/** SVG komponen → PNG A4 (2×). Null di luar pelayar atau jika gagal. */
+async function pngHalaman(lukis: Lukisan): Promise<Uint8Array | null> {
+  if (typeof document === 'undefined') return null
+  const [{ createElement }, { renderToStaticMarkup }] = await Promise.all([import('react'), import('react-dom/server')])
+  const svg = renderToStaticMarkup(await lukis(createElement)).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1588" height="2246" ')
   try {
     const img = new Image()
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
@@ -18,3 +20,11 @@ export async function imejHiasan(gaya: GayaHiasan | undefined, p: Palet, w: stri
     return b ? new Uint8Array(await b.arrayBuffer()) : null
   } catch { return null }
 }
+
+/** Hiasan muka surat (SVG yang sama dengan pratonton) untuk latar fail Word. Null jika tiada hiasan. */
+export async function imejHiasan(gaya: GayaHiasan | undefined, p: Palet, w: string, no?: string) {
+  if (!gaya || gaya === 'tiada') return null
+  return pngHalaman(async (h) => h((await import('../components/HiasanHalaman')).default, { gaya, p, w, no }))
+}
+/** Latar muka depan bab untuk fail Word. */
+export const imejKulitBab = (p: Palet, w: string, no: string) => pngHalaman(async (h) => h((await import('../components/LatarKulitBab')).default, { p, w, no }))

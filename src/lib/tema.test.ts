@@ -11,3 +11,9 @@ describe('ayat kulit depan', () => {
     expect(ayatKulit(bacaReka({ ...r, slogan: ' ', kulitSlogan: true })).teks).toBe('Usaha')
   })
 })
+
+it('nama unit pada muka depan bab', async () => {
+  const { tajukBab, unitBab } = await import('./buku')
+  expect(['Pentadbiran', 'Kurikulum', 'Hal Ehwal Murid', 'Kokurikulum', 'Pendidikan Khas'].map((n) => unitBab(tajukBab(n)))).toEqual(['Unit Pentadbiran', 'Unit Kurikulum', 'Unit HEM', 'Unit Kokurikulum', 'Unit Pendidikan Khas'])
+  expect([unitBab('Pengenalan'), unitBab('Maklumat Am')]).toEqual([null, null])
+})

@@ -55,6 +55,8 @@ export interface RekaBuku {
   palet: string; kulit: GayaKulit; pemisah: GayaPemisah; isi: GayaIsi; moto?: string; slogan?: string
   /** Hiasan latar pada setiap muka surat isi */
   hiasan?: GayaHiasan
+  /** Muka depan sendiri bagi setiap bab, diikuti isi kandungan bab (menggantikan halaman pemisah) */
+  kulitBab?: boolean
   /** Kulit depan memaparkan slogan (bukan moto) */
   kulitSlogan?: boolean
   /** Sertakan senarai guru & staf (dijana daripada sistem) dalam Bahagian A */

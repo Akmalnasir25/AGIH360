@@ -1,7 +1,7 @@
 import { HARI, WARNA_JENIS, type BulanTakwim } from './takwim'
 import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pelanPusing, pisahPenutup, tulisanBesar, tutupHalaman } from './imejBuku'
 import { ayatKulit, paletIkut, petik, warnaBahagian, type RekaBuku } from './tema'
-import { tajukBab, type KumpulanGuruBuku } from './buku'
+import { tajukBab, unitBab, type KumpulanGuruBuku } from './buku'
 import type { Konteks } from './indeks'
 import type { Sekolah } from './types'
 import { isiKepala } from './kepala'
@@ -10,7 +10,7 @@ import { susunSlot } from './susunSlot'
 import { pentadbirBidang, senaraiGuruSahaja, senaraiPanitia, senaraiPentadbir, tambahPentadbir } from './pentadbirBuku'
 import { susunJKBidang } from './namaJK'
 import { binaCartaBab, skalaCarta, tajukCartaBab, type CartaBab } from './cartaBab'
-import { imejHiasan } from './hiasanWord'
+import { imejHiasan, imejKulitBab } from './hiasanWord'
 import { adalahSurat, huraiSurat, segmenTebal } from './suratBuku'
 
 /** Struktur senarai jawatankuasa sedia untuk dieksport */
@@ -421,7 +421,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   type Anak = InstanceType<typeof Paragraph> | InstanceType<typeof Table> | InstanceType<typeof TableOfContents>
   let anak: Anak[] = []
   // Satu seksyen Word bagi setiap bab (warna hiasan ikut bab); surat rasmi mendapat seksyen sendiri tanpa hiasan
-  interface BahagianWord { warna: string; no?: string; polos?: boolean; anak: Anak[] }
+  interface BahagianWord { warna: string; no?: string; polos?: boolean; kulit?: boolean; anak: Anak[] }
   const bahagian: BahagianWord[] = [{ warna: pl.utama, anak }]
   const halamanBaharu = (warna: string, no?: string, polos = false) => { anak = []; bahagian.push({ warna, no, polos, anak }) }
   const P = (text: string, o: { bold?: boolean; size?: number; color?: string; tengah?: boolean; before?: number; after?: number } = {}) =>
@@ -441,22 +441,48 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   // Isi kandungan — medan Word, dikemas kini automatik ketika fail dibuka
   anak.push(P('ISI KANDUNGAN', { bold: true, size: 28, tengah: true, after: 240 }))
   anak.push(new TableOfContents('Isi Kandungan', { hyperlink: true, headingStyleRange: '1-2' }))
-  halamanBaharu(warnaBahagian(pl, 0), '1')
+
+  /** Tajuk seksyen bertanda buku supaya isi kandungan bab boleh merujuk nombor muka suratnya. */
+  const tanda = (kod: string, run: InstanceType<typeof TextRun>) => new D.Bookmark({ id: `s${kod.replace('.', '_')}`, children: [run] })
+  /** Mula bab: tajuk sahaja, atau (kulitBab) muka depan bab → isi kandungan bab → halaman baharu. */
+  const mulaBab = (no: number, tajuk: string, w: string, item: string[]) => {
+    const teks = `BAB ${no}: ${tajuk.toUpperCase()}`
+    halamanBaharu(w, String(no))
+    if (!reka?.kulitBab) {
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: w, color: 'auto' }, children: [new TextRun({ text: teks })] }))
+      return
+    }
+    bahagian[bahagian.length - 1].kulit = true
+    const unit = unitBab(tajuk)
+    anak.push(P(s.nama.toUpperCase(), { bold: true, size: 28, color: 'FFFFFF', after: 7600 }))
+    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 0, after: 360 }, shading: { type: ShadingType.CLEAR, fill: 'auto', color: 'auto' }, children: [new TextRun({ text: teks, size: 76, color: 'FFFFFF' })] }))
+    if (unit) anak.push(P(unit.toUpperCase(), { bold: true, size: 36, color: 'FFFFFF', after: 200 }))
+    anak.push(P(`BUKU PENGURUSAN ${s.tahun_semasa}`, { bold: true, size: 22, color: 'FFFFFF' }))
+    halamanBaharu(w, String(no))
+    anak.push(new Paragraph({ spacing: { after: 200 }, shading: { type: ShadingType.CLEAR, fill: w, color: 'auto' }, children: [new TextRun({ text: `ISI KANDUNGAN BAB ${no}: ${tajuk.toUpperCase()}`, bold: true, size: 26, color: 'FFFFFF' })] }))
+    const rapat = item.length > 34 ? 20 : 60
+    item.forEach((t, i) => {
+      const kod = `${no}.${i + 1}`
+      anak.push(new Paragraph({ spacing: { after: rapat }, tabStops: [{ type: D.TabStopType.LEFT, position: 700 }, { type: D.TabStopType.RIGHT, position: 9600, leader: D.LeaderType.DOT }], children: [
+        new TextRun({ text: `${kod}\t`, bold: true, size: 18, color: w }), new TextRun({ text: `${t}\t`, size: 18 }), new D.PageReference(`s${kod.replace('.', '_')}`, { hyperlink: true })] }))
+    })
+    halamanBaharu(w, String(no))
+  }
 
   // Bab Pengenalan
-  anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: warnaBahagian(pl, 0), color: 'auto' }, children: [new TextRun({ text: 'BAB 1: PENGENALAN' })] }))
   // Seksyen tanpa bidang (atau bidangnya tiada dalam buku) → Bahagian A; selainnya di awal bab bidang
   const adaBidang = new Set(data.map((b) => b.id))
   const seksyenAm = seksyen.filter((x) => x.bab === 'am')
   const seksyenA = seksyen.filter((x) => x.bab !== 'am' && (!x.bidang_id || !adaBidang.has(x.bidang_id)))
+  mulaBab(1, 'Pengenalan', warnaBahagian(pl, 0), [...seksyenA.map((x) => x.tajuk), 'Carta Organisasi', ...(guru.length ? ['Senarai Guru & Staf'] : [])])
   const tulisSeksyen = async (senarai: typeof seksyen, warna: string, bab: number) => {
     const { ImageRun } = D
     for (const [xi, x] of senarai.entries()) {
       // Surat rasmi (cth. Surat Penurunan Kuasa): kepala surat KPM + format surat, satu halaman sendiri
       if (adalahSurat(x.tajuk) && x.isi) {
-        if (xi > 0) halamanBaharu(warna, String(bab), true)
+        if (xi > 0 || reka?.kulitBab) halamanBaharu(warna, String(bab), true)
         else bahagian[bahagian.length - 1].polos = true
-        anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { before: 0, after: 240 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: 'FFFFFF', size: 2 })] }))
+        anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { before: 0, after: 240 }, children: [tanda(`${bab}.${xi + 1}`, new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: 'FFFFFF', size: 2 }))] }))
         anak.push(...(await kepalaWord(s, 'logo', 647)))
         const { tarikh, blok } = huraiSurat(x.isi)
         const F = 'Arial', Z = 22
@@ -483,7 +509,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
       // Halaman baharu (surat sebelumnya sudah menambah pemisah halaman sendiri)
       const sebelum = senarai[xi - 1]
       const baru = !!sebelum && !(adalahSurat(sebelum.tajuk) && sebelum.isi) && (pelanPusing(x) || pelanPusing(sebelum) || halamanSendiri(x.tajuk) || tutupHalaman(sebelum.tajuk))
-      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, pageBreakBefore: baru, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: warna })] }))
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, pageBreakBefore: baru, spacing: { before: 240, after: 120 }, children: [tanda(`${bab}.${xi + 1}`, new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: warna }))] }))
       if (pelanPusing(x)) {
         try {
           const url = await pusingImej(x.imej!)
@@ -588,7 +614,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   }
 
   // Carta organisasi
-  anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: `1.${seksyenA.length + 1}  CARTA ORGANISASI`, color: warnaBahagian(pl, 0) })] }))
+  anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [tanda(`1.${seksyenA.length + 1}`, new TextRun({ text: `1.${seksyenA.length + 1}  CARTA ORGANISASI`, color: warnaBahagian(pl, 0) }))] }))
   // Sempadan putih tebal = jarak antara kad
   const jarak = { style: BorderStyle.SINGLE, size: 48, color: 'FFFFFF' }
   const kotak = (teks: (string | null)[], fill: string) => new TableCell({
@@ -621,7 +647,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   if (guru.length) {
     const tel = reka?.telefon !== false
     anak.push(new Paragraph({ children: [new PageBreak()] }))
-    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: `1.${seksyenA.length + 2}  SENARAI GURU & STAF`, color: warnaBahagian(pl, 0) })] }))
+    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [tanda(`1.${seksyenA.length + 2}`, new TextRun({ text: `1.${seksyenA.length + 2}  SENARAI GURU & STAF`, color: warnaBahagian(pl, 0) }))] }))
     let bil = 0
     const sel = (t: string, o: { kepala?: boolean; lebar?: number } = {}) => new TableCell({
       borders: sempadan, width: o.lebar ? { size: o.lebar, type: WidthType.PERCENTAGE } : undefined,
@@ -696,8 +722,8 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   // Bahagian
   for (const [bi, b] of data.entries()) {
     const w = warnaBahagian(pl, bi + mula)
-    halamanBaharu(w, String(bi + mula + 1))
-    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: w, color: 'auto' }, children: [new TextRun({ text: `BAB ${bi + mula + 1}: ${tajukBab(b.nama).toUpperCase()}` })] }))
+    const sB = seksyen.filter((x) => x.bab !== 'am' && x.bidang_id === b.id)
+    mulaBab(bi + mula + 1, tajukBab(b.nama), w, [...sB.map((x) => x.tajuk), ...b.jk.map((j) => j.nama)])
     const cb = carta.bab?.[b.id]
     if (cb) { tulisCartaBab(cb, b.nama, w); anak.push(new Paragraph({ children: [new PageBreak()] })) }
     const barisPanitia = (panitia: NonNullable<JKEksport['panitia']>, warna: string) => [['Panitia', 'Ketua Panitia', 'Setiausaha'], ...panitia.map((x, i) => [`${i + 1}. ${x.nama}`, x.ketua, x.setiausaha])].map((r, ri) => new TableRow({
@@ -705,11 +731,10 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
       children: r.map((t, c) => new TableCell({ borders: sempadan, width: { size: [31, 35, 34][c], type: WidthType.PERCENTAGE }, shading: ri === 0 ? { type: ShadingType.CLEAR, fill: warna, color: 'auto' } : c === 0 ? { type: ShadingType.CLEAR, fill: pl.lembut, color: 'auto' } : undefined,
         children: [new Paragraph({ keepNext: ri < panitia.length, children: [new TextRun({ text: t, bold: ri === 0 || c === 0, color: ri === 0 ? 'FFFFFF' : undefined, size: 19 })] })] })),
     }))
-    const sB = seksyen.filter((x) => x.bab !== 'am' && x.bidang_id === b.id)
     await tulisSeksyen(sB, w, bi + mula + 1)
     for (const [ji, j] of b.jk.entries()) {
       // Satu JK satu muka surat (JK panjang bersambung secara semula jadi ke halaman berikutnya)
-      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: ji > 0 || sB.length > 0, keepNext: true, keepLines: true, spacing: { before: 240, after: 80 }, children: [new TextRun({ text: `${bi + mula + 1}.${sB.length + ji + 1}  ${j.nama}${j.kod ? `  (${j.kod})` : ''}` })] }))
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: ji > 0 || sB.length > 0, keepNext: true, keepLines: true, spacing: { before: 240, after: 80 }, children: [tanda(`${bi + mula + 1}.${sB.length + ji + 1}`, new TextRun({ text: `${bi + mula + 1}.${sB.length + ji + 1}  ${j.nama}${j.kod ? `  (${j.kod})` : ''}` }))] }))
       anak.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [...j.ahli.map((a, ri) => a.tajuk ? barisTajukWord(D, a.jawatan, ri < j.ahli.length - 1, a.tengah, j.panitia ? 3 : 2) : new TableRow({
@@ -732,8 +757,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   // Bab Maklumat Am (bab terakhir): seksyen 'am' + Takwim Tahunan (satu jadual setiap bulan)
   const babAm = data.length + mula + 1
   if (seksyenAm.length || takwim) {
-    halamanBaharu(warnaBahagian(pl, data.length + mula), String(babAm))
-    anak.push(new Paragraph({ heading: HeadingLevel.HEADING_1, shading: { type: ShadingType.CLEAR, fill: warnaBahagian(pl, data.length + mula), color: 'auto' }, children: [new TextRun({ text: `BAB ${babAm}: MAKLUMAT AM` })] }))
+    mulaBab(babAm, 'Maklumat Am', warnaBahagian(pl, data.length + mula), [...seksyenAm.map((x) => x.tajuk), ...(takwim ?? []).map((m) => `Takwim ${m.nama} ${s.tahun_semasa}`)])
     await tulisSeksyen(seksyenAm, warnaBahagian(pl, data.length + mula), babAm)
   }
   if (takwim) {
@@ -748,7 +772,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
     })
     takwim.forEach((m, mi) => {
       if (mi > 0) anak.push(new Paragraph({ children: [new PageBreak()] }))
-      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { after: 100 }, children: [new TextRun({ text: `${babAm}.${seksyenAm.length + mi + 1}  TAKWIM ${m.nama.toUpperCase()} ${s.tahun_semasa}`, color: w })] }))
+      anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, spacing: { after: 100 }, children: [tanda(`${babAm}.${seksyenAm.length + mi + 1}`, new TextRun({ text: `${babAm}.${seksyenAm.length + mi + 1}  TAKWIM ${m.nama.toUpperCase()} ${s.tahun_semasa}`, color: w }))] }))
       if (m.tema) anak.push(new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: 'Tema / Program: ', bold: true, size: 20 }), new TextRun({ text: m.tema.replace(/\n+/g, ' · '), bold: true, italics: true, size: 20, color: w })] }))
       anak.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
@@ -774,9 +798,11 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
 
   // Hiasan = gambar A4 di belakang teks dalam pengepala; satu gambar bagi setiap warna bab
   const hiasan = new Map<string, Uint8Array | null>()
-  for (const x of bahagian) { const k = `${x.warna}|${x.no ?? ''}`; if (!x.polos && x.anak.length && !hiasan.has(k)) hiasan.set(k, await imejHiasan(reka?.hiasan, pl, x.warna, x.no)) }
+  for (const x of bahagian) { const k = `${x.warna}|${x.no ?? ''}`; if (!x.polos && !x.kulit && x.anak.length && !hiasan.has(k)) hiasan.set(k, await imejHiasan(reka?.hiasan, pl, x.warna, x.no)) }
+  const latarKulit = new Map<string, Uint8Array | null>()
+  for (const x of bahagian) if (x.kulit) latarKulit.set(x.no!, await imejKulitBab(pl, x.warna, x.no!))
   const pengepala = (x: BahagianWord) => {
-    const img = x.polos ? null : hiasan.get(`${x.warna}|${x.no ?? ''}`)
+    const img = x.kulit ? latarKulit.get(x.no!) : x.polos ? null : hiasan.get(`${x.warna}|${x.no ?? ''}`)
     const dariHalaman = { relative: D.HorizontalPositionRelativeFrom.PAGE, offset: 0 }
     return new D.Header({ children: [new Paragraph({ children: img ? [new D.ImageRun({ type: 'png', data: img, transformation: { width: 794, height: 1123 }, altText: { name: 'Hiasan', description: 'Hiasan muka surat', title: 'Hiasan' },
       floating: { horizontalPosition: dariHalaman, verticalPosition: { relative: D.VerticalPositionRelativeFrom.PAGE, offset: 0 }, behindDocument: true, allowOverlap: true, wrap: { type: D.TextWrappingType.NONE } } })] : [] })] })
@@ -795,7 +821,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
     },
     sections: bahagian.filter((x) => x.anak.length).map((x, i) => ({
       properties: { type: D.SectionType.NEXT_PAGE, titlePage: i === 0, page: { margin: { top: 1000, bottom: 1000, left: 1100, right: 1100 }, ...(i === 0 ? { pageNumbers: { start: 0 } } : {}) } },
-      headers: { default: pengepala(x) }, footers: { default: kaki }, children: x.anak,
+      headers: { default: pengepala(x) }, footers: { default: x.kulit ? new D.Footer({ children: [new Paragraph({ children: [] })] }) : kaki }, children: x.anak,
     })),
   })
   await simpan(await Packer.toBlob(doc), `${s.kod}-Buku-Pengurusan-${s.tahun_semasa}.docx`)

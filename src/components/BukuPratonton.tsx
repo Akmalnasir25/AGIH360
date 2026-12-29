@@ -4,8 +4,9 @@ import type { Sekolah, SeksyenBuku } from '../lib/types'
 import { binaCarta, kadCarta, namaDalamCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
 import HiasanHalaman from './HiasanHalaman'
 import CartaBab from './CartaBab'
+import LatarKulitBab from './LatarKulitBab'
 import { ayatKulit, hex, paletIkut, petik, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
-import { senaraiGuruBuku, tajukBab, type KumpulanGuruBuku } from '../lib/buku'
+import { senaraiGuruBuku, tajukBab, unitBab, type KumpulanGuruBuku } from '../lib/buku'
 import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
 import type { DataSekolah } from '../lib/types'
 import { susunHalaman, type BlokSusun } from '../lib/susunHalaman'
@@ -383,7 +384,7 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
   let ms = 1
   const msToc = tocHalaman.map(() => ms++)
   const susun = bhg.map((b, bi) => {
-    const cap = KAPASITI_PEMISAH[reka.pemisah]
+    const cap = reka.kulitBab ? 0 : KAPASITI_PEMISAH[reka.pemisah]  // bermuka depan: semua item di halaman isi kandungan bab
     const sambungan: BahagianBuku['item'][] = []
     for (let i = cap; i < b.item.length; i += KAPASITI_SAMBUNGAN) sambungan.push(b.item.slice(i, i + KAPASITI_SAMBUNGAN))
     const msPemisah = ms++
@@ -433,8 +434,8 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
         ))}
         {susun.map(({ b, bi, sambungan, msPemisah, msSambungan, halaman }) => (
           <Fragment key={b.huruf}>
-            <div style={{ width: LEBAR }} className="break-after-page shadow-card print:shadow-none"><Pemisah s={s} p={p} gaya={reka.pemisah} b={b} no={bi + 1} ms={msItem} halaman={msPemisah} /></div>
-            {sambungan.map((item, i) => <PemisahSambungan key={i} s={s} b={b} item={item} ms={msItem} halaman={msSambungan[i]} />)}
+            <div style={{ width: LEBAR }} className="break-after-page shadow-card print:shadow-none">{reka.kulitBab ? <KulitBab s={s} p={p} b={b} /> : <Pemisah s={s} p={p} gaya={reka.pemisah} b={b} no={bi + 1} ms={msItem} halaman={msPemisah} />}</div>
+            {sambungan.map((item, i) => <PemisahSambungan key={i} s={s} b={b} item={item} ms={msItem} halaman={msSambungan[i]} label={reka.kulitBab && i === 0 ? 'ISI KANDUNGAN' : undefined} hiasan={reka.kulitBab ? <HiasanHalaman gaya={reka.hiasan} p={p} w={b.warna} no={b.huruf} /> : null} />)}
             {halaman.map((h) => <HalamanIsi key={h.ms} s={s} b={b} ms={h.ms} hiasan={h.blok.some((bl) => bl.polos) ? null : <HiasanHalaman gaya={reka.hiasan} p={p} w={b.warna} no={b.huruf} />}><div style={h.skala < 1 ? { zoom: h.skala } : undefined}>{h.blok.map((bl) => <div key={bl.key} className="flow-root">{bl.el}</div>)}</div></HalamanIsi>)}
           </Fragment>
         ))}
@@ -444,14 +445,36 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
   )
 }
 
-function PemisahSambungan({ s, b, item, ms, halaman }: { s: Sekolah; b: BahagianBuku; item: BahagianBuku['item']; ms: Record<string, number>; halaman: number }) {
+/** Muka depan bab: nombor dan nama bab serta unitnya; isi kandungan bab di halaman seterusnya. */
+export function KulitBab({ s, p, b }: { s: Sekolah; p: Palet; b: BahagianBuku }) {
+  const unit = unitBab(b.tajuk)
+  return (
+    <section data-kulit-bab className="relative overflow-hidden text-white" style={{ width: LEBAR, height: TINGGI, background: hex(b.warna), ...X }}>
+      <LatarKulitBab p={p} w={b.warna} no={b.huruf} />
+      <div className="absolute left-16 top-14 flex items-center gap-4">
+        <Logo s={s} saiz={72} bulat={false} />
+        <div><div className="text-[9px] font-bold tracking-[0.3em] opacity-80">{s.jenis === 'SK' ? 'SEKOLAH KEBANGSAAN' : 'SEKOLAH MENENGAH'}</div><div className="text-lg font-extrabold uppercase leading-tight">{namaPendek(s)}</div></div>
+      </div>
+      <div className="absolute left-16 right-16 top-[560px]">
+        <div className="text-2xl font-black tracking-[0.3em]">BAB {b.huruf}</div>
+        <div className="mt-3 h-2 w-24 rounded-full bg-white" style={X} />
+        <div className="mt-6 text-[58px] font-black uppercase leading-[1.02]">{b.tajuk}</div>
+        {unit && <div className="mt-8 inline-block rounded-full bg-white px-6 py-2 text-base font-black uppercase tracking-widest" style={{ color: hex(b.warna), ...X }}>{unit}</div>}
+      </div>
+      <div className="absolute bottom-12 left-16 text-[11px] font-bold tracking-[0.25em]">BUKU PENGURUSAN {s.tahun_semasa}</div>
+    </section>
+  )
+}
+
+function PemisahSambungan({ s, b, item, ms, halaman, label = 'SAMBUNGAN', hiasan }: { s: Sekolah; b: BahagianBuku; item: BahagianBuku['item']; ms: Record<string, number>; halaman: number; label?: string; hiasan?: ReactNode }) {
   return (
     <section className="relative overflow-hidden bg-white shadow-card print:shadow-none break-after-page" style={{ width: LEBAR, height: TINGGI }}>
-      <div className="flex items-center gap-4 px-16 py-8 text-white" style={{ background: hex(b.warna), ...X }}>
+      {hiasan}
+      <div className="relative flex items-center gap-4 px-16 py-8 text-white" style={{ background: hex(b.warna), ...X }}>
         <span className="text-5xl font-black">{b.huruf}</span>
-        <div><div className="text-[9px] font-bold tracking-[0.35em] opacity-80">BAB {b.huruf} · SAMBUNGAN</div><div className="text-xl font-black uppercase">{b.tajuk}</div></div>
+        <div><div className="text-[9px] font-bold tracking-[0.35em] opacity-80">BAB {b.huruf} · {label}</div><div className="text-xl font-black uppercase">{b.tajuk}</div></div>
       </div>
-      <div className="px-16 pt-8"><SenaraiItem b={b} item={item} lajur={2} ms={ms} /></div>
+      <div className="relative px-16 pt-8"><SenaraiItem b={b} item={item} lajur={2} ms={ms} /></div>
       <Kaki s={s} w={b.warna} ms={halaman} />
     </section>
   )

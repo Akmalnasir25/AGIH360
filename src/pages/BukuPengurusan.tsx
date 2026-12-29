@@ -105,6 +105,8 @@ function PilihReka({ r, set }: { r: RekaBuku; set: (r: RekaBuku) => void }) {
       </Kumpulan>
 
       <Kumpulan tajuk="Gaya halaman pemisah bahagian" ikon={<LayoutTemplate size={16} />}>
+        <label className="mb-4 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 accent-brand-500 h-4 w-4" checked={!!r.kulitBab} onChange={(e) => set({ ...r, kulitBab: e.target.checked })} />
+          <span>Muka depan sendiri bagi setiap bab, isi kandungan bab di muka surat seterusnya <span className="text-navy-500">(menggantikan gaya pemisah di bawah; termasuk fail Word)</span></span></label>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {GAYA_PEMISAH.map((g) => (
             <Pilihan key={g.id} on={r.pemisah === g.id} nama={g.nama} sub={g.sub} onClick={() => set({ ...r, pemisah: g.id })}>
