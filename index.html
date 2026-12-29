@@ -11,6 +11,30 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <title>AGIH360</title>
+    <script>
+      // Selepas deploy, pelayar mungkin masih memegang halaman lama yang meminta fail /assets/ yang sudah diganti (skrin putih).
+      // Muat semula sendiri, paling banyak 3 kali seminit, dan hanya jika aplikasi belum bermula supaya borang yang sedang diisi tidak hilang.
+      (function () {
+        var KUNCI = 'agih360-muat-semula', jalan = false
+        function kosong() { var r = document.getElementById('root'); return !r || !r.childElementCount }
+        function mesej() {
+          var r = document.getElementById('root')
+          if (r && kosong()) r.innerHTML = '<div style="font-family:Arial,sans-serif;text-align:center;padding:96px 24px;color:#07152A"><p style="font-size:18px;font-weight:700">AGIH360 tidak dapat dibuka</p><p style="margin:12px 0 24px">Semak sambungan internet, kemudian cuba lagi.</p><button onclick="location.reload()" style="padding:10px 24px;border:0;border-radius:8px;background:#07152A;color:#fff;font-weight:700;cursor:pointer">Muat semula</button></div>'
+        }
+        window.addEventListener('error', function (e) {
+          var t = e.target, u = t && (t.src || t.href)
+          if (jalan || typeof u !== 'string' || u.indexOf(location.origin + '/assets/') !== 0 || !kosong()) return
+          jalan = true
+          var n = 0
+          try {
+            var d = JSON.parse(sessionStorage.getItem(KUNCI) || 'null')
+            if (d && Date.now() - d.masa < 60000) n = d.n
+            sessionStorage.setItem(KUNCI, JSON.stringify({ n: n + 1, masa: Date.now() }))
+          } catch (x) { n = 3 }
+          setTimeout(n < 3 ? function () { location.reload() } : mesej, n < 3 ? 500 + n * 1500 : 0)
+        }, true)
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
