@@ -7,7 +7,8 @@ import { BukuPratonton, Kulit, Pemisah, binaBahagian, takwimBuku } from '../comp
 import { KandunganPengenalan } from './Pengenalan'
 import { senaraiGuruBuku } from '../lib/buku'
 import { binaCarta, keWordBuku, kumpul } from '../lib/eksport'
-import { GAYA_ISI, GAYA_KULIT, GAYA_PEMISAH, PALET, bacaReka, hex, paletIkut, type RekaBuku } from '../lib/tema'
+import HiasanHalaman from '../components/HiasanHalaman'
+import { GAYA_HIASAN, GAYA_ISI, GAYA_KULIT, GAYA_PEMISAH, PALET, bacaReka, hex, paletIkut, type RekaBuku } from '../lib/tema'
 
 type Tab = 'kandungan' | 'reka' | 'pratonton'
 
@@ -108,6 +109,16 @@ function PilihReka({ r, set }: { r: RekaBuku; set: (r: RekaBuku) => void }) {
           {GAYA_PEMISAH.map((g) => (
             <Pilihan key={g.id} on={r.pemisah === g.id} nama={g.nama} sub={g.sub} onClick={() => set({ ...r, pemisah: g.id })}>
               {contohBhg && <Mini><Pemisah s={s} p={p} gaya={g.id} b={contohBhg} no={2} /></Mini>}
+            </Pilihan>
+          ))}
+        </div>
+      </Kumpulan>
+
+      <Kumpulan tajuk="Hiasan setiap muka surat" ikon={<LayoutTemplate size={16} />} sub="Latar halaman isi dalam pratonton dan PDF, ikut warna bab. Surat rasmi kekal tanpa hiasan; fail Word tidak berhias.">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {GAYA_HIASAN.map((g) => (
+            <Pilihan key={g.id} on={(r.hiasan ?? 'tiada') === g.id} nama={g.nama} sub={g.sub} onClick={() => set({ ...r, hiasan: g.id })}>
+              <Mini><div className="relative h-[1123px] w-[794px] overflow-hidden bg-white"><HiasanHalaman gaya={g.id} p={p} w={p.bahagian[1] ?? p.aksen} no="2" /></div></Mini>
             </Pilihan>
           ))}
         </div>

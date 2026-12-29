@@ -25,6 +25,7 @@ export const PALET: Palet[] = [
 export type GayaKulit = 'jalur' | 'geometri' | 'minimal' | 'bingkai'
 export type GayaPemisah = 'jalur' | 'geometri' | 'penuh' | 'minimal'
 export type GayaIsi = 'kad' | 'jadual' | 'senarai'
+export type GayaHiasan = 'tiada' | 'geometri' | 'jalur' | 'ombak'
 
 export const GAYA_KULIT: { id: GayaKulit; nama: string; sub: string }[] = [
   { id: 'jalur', nama: 'Jalur Klasik', sub: 'Jalur pepenjuru, logo bulat besar' },
@@ -38,6 +39,12 @@ export const GAYA_PEMISAH: { id: GayaPemisah; nama: string; sub: string }[] = [
   { id: 'penuh', nama: 'Halaman Penuh', sub: 'Warna sehalaman, huruf gergasi' },
   { id: 'minimal', nama: 'Minimalis', sub: 'Putih, huruf garis luar' },
 ]
+export const GAYA_HIASAN: { id: GayaHiasan; nama: string; sub: string }[] = [
+  { id: 'tiada', nama: 'Tiada', sub: 'Latar putih kosong' },
+  { id: 'geometri', nama: 'Geometri', sub: 'Bulatan di penjuru, ikut warna bab' },
+  { id: 'jalur', nama: 'Jalur & Tab', sub: 'Jalur tepi + tab nombor bab' },
+  { id: 'ombak', nama: 'Ombak', sub: 'Ombak di atas dan bawah' },
+]
 export const GAYA_ISI: { id: GayaIsi; nama: string; sub: string }[] = [
   { id: 'kad', nama: 'Kad Moden', sub: 'Setiap JK dalam kad berjalur' },
   { id: 'jadual', nama: 'Jadual Rasmi', sub: 'Jadual bersempadan, kepala berwarna' },
@@ -46,6 +53,8 @@ export const GAYA_ISI: { id: GayaIsi; nama: string; sub: string }[] = [
 
 export interface RekaBuku {
   palet: string; kulit: GayaKulit; pemisah: GayaPemisah; isi: GayaIsi; moto?: string; slogan?: string
+  /** Hiasan latar pada setiap muka surat isi */
+  hiasan?: GayaHiasan
   /** Kulit depan memaparkan slogan (bukan moto) */
   kulitSlogan?: boolean
   /** Sertakan senarai guru & staf (dijana daripada sistem) dalam Bahagian A */
@@ -63,6 +72,12 @@ export const REKA_LALAI: RekaBuku = { palet: 'gemilang', kulit: 'jalur', pemisah
 export function ayatKulit(r: RekaBuku): { teks: string; slogan: boolean } {
   const slogan = r.kulitSlogan ? r.slogan?.trim() : ''
   return slogan ? { teks: slogan, slogan: true } : { teks: r.moto?.trim() ?? '', slogan: false }
+}
+
+/** Letak dalam tanda petikan; tanda pagar di hujung kekal di luar: “Together Towards Excellence” #SPeGo */
+export function petik(teks: string): string {
+  const [, ayat, tag] = /^(.*?)((?:\s+#\S+)*)$/s.exec(teks.trim())!
+  return `“${ayat}”${tag}`
 }
 
 export function bacaReka(x: unknown): RekaBuku {

@@ -2,7 +2,8 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSPropertie
 import type { Konteks } from '../lib/indeks'
 import type { Sekolah, SeksyenBuku } from '../lib/types'
 import { binaCarta, kadCarta, namaDalamCarta, type BidangEksport, type JKEksport } from '../lib/eksport'
-import { ayatKulit, hex, paletIkut, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
+import HiasanHalaman from './HiasanHalaman'
+import { ayatKulit, hex, paletIkut, petik, warnaBahagian, type Palet, type RekaBuku } from '../lib/tema'
 import { senaraiGuruBuku, tajukBab, type KumpulanGuruBuku } from '../lib/buku'
 import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpulanNegeri, type BulanTakwim } from '../lib/takwim'
 import type { DataSekolah } from '../lib/types'
@@ -157,7 +158,7 @@ function blokSeksyen(b: BahagianBuku, seksyen: SeksyenBuku[], s?: Sekolah): Blok
     const kod = b.item[i].kod
     // Surat rasmi: satu halaman sendiri; seksyen selepasnya mula di halaman baharu
     if (s && adalahSurat(x.tajuk) && x.isi) {
-      out.push({ key: `s${x.id}`, kod, baru: true, el: <SuratSeksyen isi={x.isi} s={s} /> })
+      out.push({ key: `s${x.id}`, kod, baru: true, polos: true, el: <SuratSeksyen isi={x.isi} s={s} /> })
       selepasHalaman = true
       return
     }
@@ -169,7 +170,7 @@ function blokSeksyen(b: BahagianBuku, seksyen: SeksyenBuku[], s?: Sekolah): Blok
     if (pelanPusing(x)) {
       const tinggi = ISI_H - 56
       out.push({ key: `s${x.id}`, kod, tetap: true, baru: true, el: <>{tajuk}<div className="relative overflow-hidden" style={{ height: tinggi }}>
-        <img src={x.imej!} alt="" className="absolute left-1/2 top-1/2 max-w-none object-contain" style={{ width: tinggi, height: LEBAR_ISI, transform: 'translate(-50%, -50%) rotate(-90deg)' }} />
+        <img src={x.imej!} alt="" className="absolute left-1/2 top-1/2 max-w-none object-contain mix-blend-multiply" style={{ width: tinggi, height: LEBAR_ISI, transform: 'translate(-50%, -50%) rotate(-90deg)' }} />
       </div></> })
       selepasHalaman = true
       return
@@ -311,9 +312,10 @@ function useTinggi(blok: Blok[]) {
   return { tinggi, ukuran }
 }
 
-function HalamanIsi({ s, b, ms, children }: { s: Sekolah; b: BahagianBuku; ms: number; children: ReactNode }) {
+function HalamanIsi({ s, b, ms, hiasan, children }: { s: Sekolah; b: BahagianBuku; ms: number; hiasan?: ReactNode; children: ReactNode }) {
   return (
     <section className="relative overflow-hidden bg-white shadow-card print:shadow-none break-after-page" style={{ width: LEBAR, height: TINGGI }}>
+      {hiasan}
       <div className="absolute inset-x-0 top-0 flex items-center gap-3" style={{ padding: `26px ${PX}px 0` }}>
         <span className="rounded-md px-1.5 py-0.5 text-[9px] font-black text-white" style={{ background: hex(b.warna), ...X }}>{b.huruf}</span>
         <span className="text-[9px] font-bold tracking-[0.25em] uppercase" style={{ color: hex(b.warna) }}>{b.tajuk}</span>
@@ -394,6 +396,7 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
         <div style={{ width: LEBAR }} className="break-after-page"><Kulit s={s} p={p} reka={reka} bhg={bhg} /></div>
         {tocHalaman.map((hal, i) => (
           <section key={`toc${i}`} className="relative overflow-hidden bg-white shadow-card print:shadow-none break-after-page" style={{ width: LEBAR, height: TINGGI }}>
+            <HiasanHalaman gaya={reka.hiasan} p={p} w={p.utama} />
             <div className="absolute" style={{ left: PX, right: PX, top: PT, height: ISI_H }}>
               {i === 0 && <div style={{ height: TAJUK_TOC }}>
                 <div className="text-[9px] font-bold tracking-[0.35em]" style={{ color: hex(p.aksen) }}>KANDUNGAN</div>
@@ -426,7 +429,7 @@ export function BukuPratonton({ k, data, reka }: { k: Konteks; data: BidangEkspo
           <Fragment key={b.huruf}>
             <div style={{ width: LEBAR }} className="break-after-page shadow-card print:shadow-none"><Pemisah s={s} p={p} gaya={reka.pemisah} b={b} no={bi + 1} ms={msItem} halaman={msPemisah} /></div>
             {sambungan.map((item, i) => <PemisahSambungan key={i} s={s} b={b} item={item} ms={msItem} halaman={msSambungan[i]} />)}
-            {halaman.map((h) => <HalamanIsi key={h.ms} s={s} b={b} ms={h.ms}><div style={h.skala < 1 ? { zoom: h.skala } : undefined}>{h.blok.map((bl) => <div key={bl.key} className="flow-root">{bl.el}</div>)}</div></HalamanIsi>)}
+            {halaman.map((h) => <HalamanIsi key={h.ms} s={s} b={b} ms={h.ms} hiasan={h.blok.some((bl) => bl.polos) ? null : <HiasanHalaman gaya={reka.hiasan} p={p} w={b.warna} no={b.huruf} />}><div style={h.skala < 1 ? { zoom: h.skala } : undefined}>{h.blok.map((bl) => <div key={bl.key} className="flow-root">{bl.el}</div>)}</div></HalamanIsi>)}
           </Fragment>
         ))}
         <div style={{ width: LEBAR }} className="shadow-card print:shadow-none"><KulitBelakang s={s} p={p} reka={reka} bhg={bhg} /></div>
@@ -497,7 +500,7 @@ export function Kulit({ s, p, reka, bhg }: { s: Sekolah; p: Palet; reka: RekaBuk
         <div className="mt-6 inline-block rounded-full bg-white px-5 py-1.5 text-sm font-black tracking-widest" style={{ color: hex(p.utama) }}>SESI {s.tahun_semasa}</div>
       </div>
       <div className="absolute bottom-12 left-12 text-white max-w-[55%]">
-        {moto && <div className="text-2xl font-bold italic">“{moto}”</div>}
+        {moto && <div className="text-2xl font-bold italic">{petik(moto)}</div>}
         <div className="mt-3 text-[10px] opacity-70">{alamat(s)}</div>
       </div>
     </section>
@@ -509,7 +512,7 @@ export function Kulit({ s, p, reka, bhg }: { s: Sekolah; p: Palet; reka: RekaBuk
         <div className="text-[120px] font-black leading-none" style={{ color: 'transparent', WebkitTextStroke: `2px ${hex(p.aksen)}` }}>{s.tahun_semasa}</div>
         <div className="mt-2 text-[58px] font-black leading-[0.95]" style={{ color: hex(p.utama) }}>Buku<br />Pengurusan</div>
         <div className="mt-6 h-2 w-28 rounded-full" style={{ background: hex(p.aksen), ...X }} />
-        {moto && <div className="mt-6 text-lg italic text-slate-600">“{moto}”</div>}
+        {moto && <div className="mt-6 text-lg italic text-slate-600">{petik(moto)}</div>}
         <div className="mt-2 text-[11px] text-slate-500">{alamat(s)}</div>
       </div>
       <div className="mt-12 flex h-4">{p.bahagian.map((c) => <div key={c} className="flex-1" style={{ background: hex(c), ...X }} />)}</div>
@@ -524,7 +527,7 @@ export function Kulit({ s, p, reka, bhg }: { s: Sekolah; p: Palet; reka: RekaBuk
           <div className="my-10"><Logo s={s} saiz={170} /></div>
           <div className="flex items-center gap-4 w-full"><span className="flex-1 h-px" style={{ background: hex(p.aksen) }} /><span className="text-xs font-bold tracking-[0.4em]" style={{ color: hex(p.aksen) }}>SESI {s.tahun_semasa}</span><span className="flex-1 h-px" style={{ background: hex(p.aksen) }} /></div>
           <div className="mt-6 text-[46px] font-black leading-[1.05] font-serif" style={{ color: hex(p.utama) }}>BUKU PENGURUSAN<br />SEKOLAH</div>
-          {moto && <div className="mt-8 text-lg italic font-serif" style={{ color: hex(p.utama) }}>“{moto}”</div>}
+          {moto && <div className="mt-8 text-lg italic font-serif" style={{ color: hex(p.utama) }}>{petik(moto)}</div>}
           <div className="mt-auto pb-6 text-[10px] text-slate-500">{alamat(s)}</div>
         </div>
       </div>
@@ -546,7 +549,7 @@ export function Kulit({ s, p, reka, bhg }: { s: Sekolah; p: Palet; reka: RekaBuk
       </div>
       <div className="absolute right-12 top-[38%]"><div className="rounded-full p-2" style={{ background: hex(p.kedua), ...X }}><Logo s={s} saiz={180} /></div></div>
       <div className="relative mt-auto px-12 pb-6">
-        {moto && <><div className="text-[9px] font-bold tracking-[0.3em] text-slate-400">{slogan ? 'SLOGAN SEKOLAH' : 'MOTO SEKOLAH'}</div><div className="text-2xl font-bold italic font-serif" style={{ color: hex(p.utama) }}>“{moto}”</div></>}
+        {moto && <><div className="text-[9px] font-bold tracking-[0.3em] text-slate-400">{slogan ? 'SLOGAN SEKOLAH' : 'MOTO SEKOLAH'}</div><div className="text-2xl font-bold italic font-serif" style={{ color: hex(p.utama) }}>{petik(moto)}</div></>}
         <div className="mt-4 border-l-4 pl-3 text-[10px] text-slate-500" style={{ borderColor: hex(p.kedua) }}><b className="text-slate-700">{namaPendek(s)}</b><br />{alamat(s)}</div>
       </div>
       <div className="relative">{tajukBawah}</div>
@@ -766,7 +769,7 @@ export function KulitBelakang({ s, p, reka, bhg }: { s: Sekolah; p: Palet; reka:
         <div className="rounded-full p-2" style={{ background: hex(p.kedua), ...X }}><Logo s={s} saiz={150} /></div>
         <div className={`mt-6 text-[10px] font-bold tracking-[0.4em] ${gelap ? 'text-white/70' : 'text-slate-400'}`}>{s.jenis === 'SK' ? 'SEKOLAH KEBANGSAAN' : 'SEKOLAH MENENGAH KEBANGSAAN'}</div>
         <div className={`text-2xl font-black uppercase ${gelap ? 'text-white' : ''}`} style={gelap ? undefined : { color: hex(p.utama) }}>{namaPendek(s).replace(/^(SK|SMK) /, '')}</div>
-        {reka.moto?.trim() && <div className="mt-3 text-xl italic font-serif" style={{ color: hex(gelap ? p.kedua : p.aksen) }}>“{reka.moto}”</div>}
+        {reka.moto?.trim() && <div className="mt-3 text-xl italic font-serif" style={{ color: hex(gelap ? p.kedua : p.aksen) }}>{petik(reka.moto)}</div>}
         {reka.slogan?.trim() && <div className={`mt-2 text-xs font-bold tracking-widest ${gelap ? 'text-white/80' : 'text-slate-500'}`}>{reka.slogan.toUpperCase()}</div>}
       </div>
       <div className="absolute bottom-10 inset-x-12 text-white text-center">

@@ -1,5 +1,7 @@
 /** Agihan blok buku ke halaman A4 ikut tinggi yang diukur (tanpa DOM supaya boleh diuji). */
 export interface BlokSusun {
+  /** tanpa hiasan latar (cth. surat rasmi) */
+  polos?: boolean
   key: string
   kod?: string
   /** key kepala jadual yang diulang jika blok ini jatuh di halaman baharu */

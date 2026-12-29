@@ -1,6 +1,6 @@
 import { HARI, WARNA_JENIS, type BulanTakwim } from './takwim'
 import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pelanPusing, pisahPenutup, tulisanBesar, tutupHalaman } from './imejBuku'
-import { ayatKulit, paletIkut, warnaBahagian, type RekaBuku } from './tema'
+import { ayatKulit, paletIkut, petik, warnaBahagian, type RekaBuku } from './tema'
 import { tajukBab, type KumpulanGuruBuku } from './buku'
 import type { Konteks } from './indeks'
 import type { Sekolah } from './types'
@@ -425,7 +425,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
     P('BUKU PENGURUSAN', { bold: true, size: 64, color: pl.utama, tengah: true }),
     P('SEKOLAH', { bold: true, size: 64, color: pl.aksen, tengah: true, after: 400 }),
     P(`SESI ${s.tahun_semasa}`, { bold: true, size: 40, color: pl.kedua === 'FFFFFF' ? pl.aksen : pl.kedua, tengah: true }),
-    ...(reka && ayatKulit(reka).teks ? [P(`“${ayatKulit(reka).teks}”`, { size: 28, color: pl.utama, tengah: true, before: 600 })] : []),
+    ...(reka && ayatKulit(reka).teks ? [P(petik(ayatKulit(reka).teks), { size: 28, color: pl.utama, tengah: true, before: 600 })] : []),
     new Paragraph({ children: [new PageBreak()] }),
   )
   // Isi kandungan — medan Word, dikemas kini automatik ketika fail dibuka
