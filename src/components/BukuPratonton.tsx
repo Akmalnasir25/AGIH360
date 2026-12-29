@@ -604,9 +604,10 @@ export function Kulit({ s, p, reka, bhg }: { s: Sekolah; p: Palet; reka: RekaBuk
 
 // ───────────────────────── Isi kandungan ─────────────────────────
 // ───────────────────────── Pemisah bahagian ─────────────────────────
+/** Dua lajur: nombor turun penuh di kiri dahulu, kemudian sambung di kanan. */
 function SenaraiItem({ b, item, lajur, putih = false, ms }: { b: BahagianBuku; item: BahagianBuku['item']; lajur: 1 | 2; putih?: boolean; ms?: Record<string, number> }) {
   return (
-    <div className={lajur === 2 ? 'grid grid-cols-2 gap-1.5' : 'space-y-1'}>
+    <div className={lajur === 2 ? 'grid grid-flow-col grid-cols-2 gap-1.5' : 'space-y-1'} style={lajur === 2 ? { gridTemplateRows: `repeat(${Math.ceil(item.length / 2)}, auto)` } : undefined}>
       {item.map((x) => (
         <div key={x.kod} className={`flex items-center gap-2 ${lajur === 2 ? 'rounded-lg border-l-4 px-2 py-1' : 'border-b py-1'} ${putih ? 'bg-white/90' : lajur === 2 ? 'bg-slate-50' : 'border-slate-100'}`} style={lajur === 2 ? { borderColor: hex(b.warna), ...X } : undefined}>
           <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[8px] font-black text-white" style={{ background: hex(b.warna), ...X }}>{x.kod}</span>
