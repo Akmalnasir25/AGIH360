@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adalahAluan, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup, saizDataUrl } from './imejBuku'
+import { adalahAluan, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup, saizDataUrl, tutupHalaman } from './imejBuku'
 import { binaCarta, kadCarta, kumpul, namaDalamCarta } from './eksport'
 import { binaDemo } from './demo'
 import { binaKonteks } from './indeks'
@@ -35,7 +35,9 @@ describe('Kata aluan', () => {
 
 describe('Halaman sendiri & rangkap', () => {
   it('memilih seksyen yang betul', () => {
-    expect(['Maklumat Sekolah', 'Sejarah Sekolah', 'Lencana Sekolah', 'Lagu Sekolah', 'Hala Tuju Sekolah', 'Ikrar'].filter(halamanSendiri)).toEqual(['Maklumat Sekolah', 'Lagu Sekolah', 'Ikrar'])
+    const t = ['Maklumat Sekolah', 'Sejarah Sekolah', 'Lencana Sekolah', 'Lagu Sekolah', 'Hala Tuju Sekolah', 'Ikrar']
+    expect(t.filter(halamanSendiri)).toEqual(['Maklumat Sekolah', 'Sejarah Sekolah', 'Ikrar'])
+    expect(t.filter(tutupHalaman)).toEqual(['Maklumat Sekolah', 'Sejarah Sekolah', 'Lagu Sekolah', 'Ikrar'])
   })
   it('menghurai ikrar tanpa menghilangkan baris', () => {
     const r = huraiRangkap(`IKRAR A\n${'a'.repeat(90)}\n\n- satu\n- dua\n\nIKRAR B\nBahawasanya kami\nGuru-guru`)

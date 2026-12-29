@@ -39,7 +39,13 @@ export function pisahPenutup(isi: string): { badan: string[]; penutup: string[] 
 }
 
 /** Seksyen yang mendapat satu halaman sendiri (bermula di halaman baharu, dan seksyen selepasnya juga). */
-export const halamanSendiri = (tajuk: string) => /^(maklumat sekolah|lagu sekolah|ikrar)\b/i.test(tajuk.trim())
+export const halamanSendiri = (tajuk: string) => /^(maklumat sekolah|sejarah sekolah|ikrar)\b/i.test(tajuk.trim())
+
+/** Seksyen selepas ini bermula di halaman baharu. Lagu berkongsi halaman dengan seksyen sebelumnya (Lencana) tetapi menutup halaman itu. */
+export const tutupHalaman = (tajuk: string) => halamanSendiri(tajuk) || /^lagu sekolah\b/i.test(tajuk.trim())
+
+/** Sejarah sekolah tanpa gambar yang muat satu halaman: tulisan lebih besar supaya halaman tidak nampak kosong. */
+export const tulisanBesar = (x: { tajuk: string; isi: string | null; imej: string | null }) => /^sejarah sekolah\b/i.test(x.tajuk.trim()) && !x.imej && !!x.isi && x.isi.length < 1900 && !x.isi.includes(' | ')
 
 /** Seksyen berangkap: rangkapnya dipapar di tengah halaman dengan tulisan lebih besar. */
 export const adalahRangkap = (tajuk: string) => /^(lagu sekolah|ikrar)\b/i.test(tajuk.trim())

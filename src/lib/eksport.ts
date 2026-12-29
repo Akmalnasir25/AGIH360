@@ -1,5 +1,5 @@
 import { HARI, WARNA_JENIS, type BulanTakwim } from './takwim'
-import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup } from './imejBuku'
+import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup, tulisanBesar, tutupHalaman } from './imejBuku'
 import { paletIkut, warnaBahagian, type RekaBuku } from './tema'
 import { tajukBab, type KumpulanGuruBuku } from './buku'
 import type { Konteks } from './indeks'
@@ -446,8 +446,13 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
       }
       // Halaman baharu (surat sebelumnya sudah menambah pemisah halaman sendiri)
       const sebelum = senarai[xi - 1]
-      const baru = !!sebelum && !(adalahSurat(sebelum.tajuk) && sebelum.isi) && (halamanSendiri(x.tajuk) || halamanSendiri(sebelum.tajuk))
+      const baru = !!sebelum && !(adalahSurat(sebelum.tajuk) && sebelum.isi) && (halamanSendiri(x.tajuk) || tutupHalaman(sebelum.tajuk))
       anak.push(new Paragraph({ heading: HeadingLevel.HEADING_2, keepNext: true, pageBreakBefore: baru, spacing: { before: 240, after: 120 }, children: [new TextRun({ text: `${bab}.${xi + 1}  ${x.tajuk.toUpperCase()}`, color: warna })] }))
+      if (x.isi && tulisanBesar(x)) {
+        for (const t of x.isi.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean))
+          anak.push(new Paragraph({ alignment: t.includes('\n') ? undefined : AlignmentType.JUSTIFIED, spacing: { after: 240, line: 360 }, children: t.split('\n').map((b, i) => new TextRun({ text: b, size: 24, break: i ? 1 : undefined })) }))
+        continue
+      }
       if (x.isi && !x.imej && adalahRangkap(x.tajuk)) {
         for (const r of huraiRangkap(x.isi)) {
           if (r.subtajuk) anak.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 200, after: 120 }, children: [new TextRun({ text: r.subtajuk, bold: true, color: warna, size: 24 })] }))

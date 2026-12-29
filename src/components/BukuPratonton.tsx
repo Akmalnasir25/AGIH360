@@ -8,7 +8,7 @@ import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpula
 import type { DataSekolah } from '../lib/types'
 import { susunHalaman, type BlokSusun } from '../lib/susunHalaman'
 import { adalahSurat, huraiSurat, segmenTebal } from '../lib/suratBuku'
-import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup } from '../lib/imejBuku'
+import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup, tulisanBesar, tutupHalaman } from '../lib/imejBuku'
 import { KepalaSurat } from './KepalaSurat'
 
 /** Data takwim untuk buku (null jika dimatikan dalam reka bentuk atau takwim kosong). */
@@ -161,12 +161,17 @@ function blokSeksyen(b: BahagianBuku, seksyen: SeksyenBuku[], s?: Sekolah): Blok
       selepasHalaman = true
       return
     }
-    const sendiri = halamanSendiri(x.tajuk)
-    const mulaBaru = i > 0 && (selepasHalaman || sendiri)
-    selepasHalaman = sendiri
+    const mulaBaru = i > 0 && (selepasHalaman || halamanSendiri(x.tajuk))
+    selepasHalaman = tutupHalaman(x.tajuk)
     const mulaOut = out.length
     const tajuk = <><TajukSub kod={kod} tajuk={x.tajuk} w={b.warna} /><div className="h-0.5 mb-3" style={{ background: `linear-gradient(90deg, ${hex(b.warna)}, transparent)`, ...X }} /></>
     const ps = x.isi ? perenggan(x.isi, b.warna) : []
+    if (x.isi && tulisanBesar(x)) {
+      out.push({ key: `s${x.id}`, kod, tetap: true, baru: mulaBaru || undefined, el: <>{tajuk}<div className="pt-3 pb-6 space-y-5 text-[14.5px] leading-[1.75]">
+        {x.isi.split(/\n\s*\n/).filter((t) => t.trim()).map((t, j) => <p key={j} className="whitespace-pre-wrap text-justify">{t.trim()}</p>)}
+      </div></> })
+      return
+    }
     if (x.isi && !x.imej && adalahRangkap(x.tajuk)) {
       out.push({ key: `s${x.id}`, kod, tetap: true, baru: mulaBaru || undefined, el: <>{tajuk}<div className="pt-3 pb-6 space-y-4 text-[13px] leading-[1.6]">
         {huraiRangkap(x.isi).map((r, j) => <div key={j}>
