@@ -5,13 +5,15 @@ import type { Konteks } from './indeks'
 import type { Sekolah } from './types'
 import { isiKepala } from './kepala'
 import { namaKumpulan } from './kumpulan'
+import { susunSlot } from './susunSlot'
 
 /** Struktur senarai jawatankuasa sedia untuk dieksport */
 export interface BarisAhli { jawatan: string; nama: string[]; /** baris tajuk sub-bahagian (cth. KEBERSIHAN) — jawatan = nama bahagian */ tajuk?: boolean }  // nama[] > 1 bila peranan sama digabung (cth AJK)
 export interface JKEksport { no: string; kod: string | null; nama: string; tahap: string; tempoh: string; ahli: BarisAhli[]; kosong: number; bidangTugas: string[] }
 export interface BidangEksport { id: string; huruf: string; nama: string; jk: JKEksport[] }
 export interface Skop { bidang?: string[]; jk?: string[] }
-export interface Pilihan { tunjukKosong: boolean; gabungPeranan: boolean }
+/** `teksKosong`: teks bagi jawatan belum diisi (lalai "(belum diisi)"; Buku Pengurusan guna '' — ruang nama kosong). */
+export interface Pilihan { tunjukKosong: boolean; gabungPeranan: boolean; teksKosong?: string }
 
 const HURUF = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const KOSONG = '(belum diisi)'
@@ -33,7 +35,9 @@ export function kumpul(k: Konteks, skop: Skop, p: Pilihan): BidangEksport[] {
       huruf: HURUF[bi] ?? String(bi + 1),
       nama: b.nama,
       jk: jks.map((j, ji) => {
-        const slot = d.slot.filter((s) => s.jawatankuasa_id === j.id).sort((a, c) => a.susunan - c.susunan)
+        // Susun ikut pangkat jawatan (Penasihat → Pengerusi → Naib → S/U → Pen. S/U → Bendahari → AJK), ikut bahagian
+        const slot = susunSlot(d.slot.filter((s) => s.jawatankuasa_id === j.id), (id) => peranan.get(id)?.nama ?? '')
+        const tk = p.teksKosong ?? KOSONG
         const ahli: BarisAhli[] = []
         let kosong = 0
         let bhg: string | null = null
@@ -45,8 +49,8 @@ export function kumpul(k: Konteks, skop: Skop, p: Pilihan): BidangEksport[] {
           if ((s.bahagian ?? null) !== bhg) { bhg = s.bahagian ?? null; if (bhg) ahli.push({ jawatan: bhg, nama: [], tajuk: true }) }
           const jawatan = (kump ? null : s.label) || peranan.get(s.peranan_id)?.nama || ''
           const akhir = ahli[ahli.length - 1]
-          if (p.gabungPeranan && akhir && !akhir.tajuk && akhir.jawatan === jawatan) akhir.nama.push(nama ?? KOSONG)
-          else ahli.push({ jawatan, nama: [nama ?? KOSONG] })
+          if (p.gabungPeranan && akhir && !akhir.tajuk && akhir.jawatan === jawatan) akhir.nama.push(nama ?? tk)
+          else ahli.push({ jawatan, nama: [nama ?? tk] })
         }
         return {
           no: `${bi + 1}.${ji + 1}`, kod: j.kod ?? null, nama: j.nama, ahli, kosong,
@@ -444,6 +448,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
       children: [new Paragraph({ children: [new TextRun({ text: t, size: 16, bold: o.kepala, color: o.kepala ? 'FFFFFF' : undefined })] })],
     })
     for (const kg of guru) {
+      if (kg.bilBaru) bil = 0
       anak.push(P(`${kg.tajuk.toUpperCase()} (${kg.baris.length})`, { bold: true, size: 19, color: pl.utama, before: 200, after: 60 }))
       const kepala = ['Bil', 'Nama', 'Gred', 'Jawatan', 'Opsyen / Subjek', ...(tel ? ['No. Tel'] : [])]
       anak.push(new Table({

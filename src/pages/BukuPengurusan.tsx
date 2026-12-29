@@ -11,6 +11,9 @@ import { GAYA_ISI, GAYA_KULIT, GAYA_PEMISAH, PALET, bacaReka, hex, paletIkut, ty
 
 type Tab = 'kandungan' | 'reka' | 'pratonton'
 
+/** Buku: semua jawatan dipapar (termasuk belum diisi) dengan ruang nama kosong untuk diisi kemudian. */
+const BUKU_PILIHAN = { tunjukKosong: true, gabungPeranan: true, teksKosong: '' }
+
 export default function BukuPengurusan() {
   const { k, ubah } = useAplikasi()
   const [qs, setQs] = useSearchParams()
@@ -21,7 +24,7 @@ export default function BukuPengurusan() {
   const r = reka ?? tersimpan
   const berubah = reka !== null && JSON.stringify(reka) !== JSON.stringify(tersimpan)
   const [sibuk, setSibuk] = useState<string | null>(null)
-  const data = useMemo(() => (k ? kumpul(k, {}, { tunjukKosong: false, gabungPeranan: true }) : []), [k])
+  const data = useMemo(() => (k ? kumpul(k, {}, BUKU_PILIHAN) : []), [k])
   if (!k) return null
   const d = k.data
   const seksyen = [...d.buku].sort((a, b) => a.susunan - b.susunan)
@@ -75,7 +78,7 @@ function PilihReka({ r, set }: { r: RekaBuku; set: (r: RekaBuku) => void }) {
   const s = k.data.sekolah
   const p = paletIkut(r.palet)
   const seksyen = [...k.data.buku].sort((a, b) => a.susunan - b.susunan)
-  const bhg = binaBahagian(seksyen, kumpul(k, {}, { tunjukKosong: false, gabungPeranan: true }), p, r.senaraiGuru !== false, takwimBuku(k.data, r) ? { tahun: s.tahun_semasa } : null)
+  const bhg = binaBahagian(seksyen, kumpul(k, {}, BUKU_PILIHAN), p, r.senaraiGuru !== false, takwimBuku(k.data, r) ? { tahun: s.tahun_semasa } : null)
   const contohBhg = bhg[1] ?? bhg[0]
   return (
     <div className="space-y-6">

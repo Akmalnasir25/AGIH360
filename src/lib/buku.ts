@@ -84,7 +84,8 @@ export function seksyenLalai(s: Sekolah, bilGuru = 0): { tajuk: string; isi: str
 }
 
 export interface BarisGuruBuku { nama: string; gred: string; jawatan: string; opsyen: string; telefon: string }
-export interface KumpulanGuruBuku { tajuk: string; baris: BarisGuruBuku[] }
+/** `bilBaru`: bilangan bermula semula dari 1 (staf sokongan); guru pagi & petang bersambung. */
+export interface KumpulanGuruBuku { tajuk: string; baris: BarisGuruBuku[]; bilBaru?: boolean }
 
 /** Senarai guru & staf untuk Buku Pengurusan: Sesi Pagi / Sesi Petang / Staf Sokongan; pentadbir di atas. */
 export function senaraiGuruBuku(d: { guru: import('./types').Guru[]; gred: import('./types').Gred[] }): KumpulanGuruBuku[] {
@@ -103,7 +104,7 @@ export function senaraiGuruBuku(d: { guru: import('./types').Guru[]; gred: impor
   const kump: KumpulanGuruBuku[] = [
     { tajuk: 'Guru Sesi Pagi', baris: aktif.filter((g) => !staf(g.tag ?? '') && !petang(g)).sort(susun).map(ke) },
     { tajuk: 'Guru Sesi Petang', baris: aktif.filter((g) => !staf(g.tag ?? '') && petang(g)).sort(susun).map(ke) },
-    { tajuk: 'Staf Sokongan', baris: aktif.filter((g) => staf(g.tag ?? '')).sort((a, b) => a.nama.localeCompare(b.nama)).map(ke) },
+    { tajuk: 'Staf Sokongan', bilBaru: true, baris: aktif.filter((g) => staf(g.tag ?? '')).sort((a, b) => a.nama.localeCompare(b.nama)).map(ke) },
   ]
   return kump.filter((k) => k.baris.length)
 }

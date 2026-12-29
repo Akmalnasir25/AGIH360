@@ -101,6 +101,7 @@ function binaBlokA(b: BahagianBuku, seksyen: SeksyenBuku[], carta: ReturnType<ty
     out.push({ key: 'g-tajuk', kod: kodGuru, el: <TajukSub kod={kodGuru} tajuk="Senarai Guru & Staf" w={b.warna} /> })
     guru.forEach((kg, gi) => {
       const kepala = `g-kepala-${gi}`
+      if (kg.bilBaru) n = 0
       out.push({ key: kepala, el: (
         <div className="mt-3">
           <div className="text-[11px] font-black uppercase tracking-widest mb-1" style={{ color: hex(p.utama) }}>{kg.tajuk} <span className="text-slate-400">({kg.baris.length})</span></div>
