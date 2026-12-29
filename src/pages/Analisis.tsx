@@ -82,6 +82,7 @@ export default function Analisis() {
                 <th className="text-left px-4 py-3 w-10 hidden xl:table-cell">#</th>
                 <Th label="Guru" k="nama" isih={isih} set={setIsih} kiri />
                 <Th label="Indeks beban" k="indeks" isih={isih} set={setIsih} kiri />
+                <Th label="Masa / minggu" k="masa" isih={isih} set={setIsih} />
               </tr>
             </thead>
             <tbody className="divide-y divide-navy-100">
@@ -100,6 +101,11 @@ export default function Analisis() {
                   <td className="px-3 py-2.5 min-w-[170px]">
                     <div className="flex items-center gap-2"><div className="flex-1"><BarIndeks nilai={r.h.indeks} rendah={t.ambang_rendah} tinggi={t.ambang_tinggi} /></div><span className={`font-mono font-bold text-xs w-9 text-right ${r.h.status === 'terbeban' ? 'text-rose-600' : ''}`}>{f2(r.h.indeks)}</span></div>
                     <div className="mt-1"><CipStatus s={r.h.status} /></div>
+                  </td>
+                  <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                    {r.h.masaAndaian
+                      ? <span className="cip bg-amber-100 text-amber-800" title={`Belum diisi — indeks guna median ${k.ringkasan.medianMasa}`}>belum diisi</span>
+                      : <span className="font-mono">{r.g.masa_seminggu}</span>}
                   </td>
                 </tr>
               ))}
