@@ -11,7 +11,7 @@ import { BULAN, HARI, WARNA_JENIS, adaTakwim, binaBulanTakwim, binaHari, kumpula
 import type { DataSekolah } from '../lib/types'
 import { perluBelakang, susunHalaman, type BlokSusun } from '../lib/susunHalaman'
 import { adalahSurat, huraiSurat, segmenTebal } from '../lib/suratBuku'
-import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pelanPusing, pisahPenutup, tulisanBesar, tutupHalaman } from '../lib/imejBuku'
+import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, kumpulanJadual, pelanPusing, pisahPenutup, tulisanBesar, tutupHalaman } from '../lib/imejBuku'
 import { KepalaSurat } from './KepalaSurat'
 
 /** Data takwim untuk buku (null jika dimatikan dalam reka bentuk atau takwim kosong). */
@@ -73,10 +73,21 @@ export const barisJadual = (b: string) => b.includes(' | ')
 function JadualTeks({ baris, w }: { baris: string[]; w: string }) {
   const [kepala, ...isi] = baris.map((b) => b.split('|').map((c) => c.trim()))
   const n = Math.max(...[kepala, ...isi].map((r) => r.length))
+  const kump = kumpulanJadual(kepala, isi)
+  const barisKumpulan = (r: string[], ri: number) => {
+    const k = kump!.find((x) => ri >= x.mula && ri < x.mula + x.bil)!
+    const atas = ri === k.mula && ri > 0 ? { borderTop: `2.5px solid ${hex(k.warna.kuat)}` } : {}
+    return (
+      <tr key={ri} style={{ background: hex(k.warna.lembut), ...X }}>
+        {ri === k.mula && <td rowSpan={k.bil} className="border border-slate-300 p-0 text-center align-middle font-extrabold text-white tracking-widest" style={{ background: hex(k.warna.kuat), ...X }}><span className="inline-block whitespace-nowrap" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{k.bil > 2 ? `KUMPULAN ${k.nama}` : k.nama}</span></td>}
+        {Array.from({ length: n - 1 }, (_, c) => <td key={c} className={`border border-slate-300 px-2 py-1 align-top ${c === 0 ? 'font-semibold' : ''}`} style={atas}>{r[c + 1] ?? ''}</td>)}
+      </tr>
+    )
+  }
   return (
     <table className="w-full border-collapse text-[11px] leading-snug">
       <thead><tr style={{ background: hex(w), ...X }}>{Array.from({ length: n }, (_, c) => <th key={c} className="border border-slate-300 px-2 py-1.5 text-left text-white font-bold">{kepala[c] ?? ''}</th>)}</tr></thead>
-      <tbody>{isi.map((r, ri) => <tr key={ri} className={ri % 2 ? 'bg-slate-50' : ''}>{Array.from({ length: n }, (_, c) => <td key={c} className={`border border-slate-300 px-2 py-1 align-top ${c === 0 ? 'font-semibold' : ''}`}>{r[c] ?? ''}</td>)}</tr>)}</tbody>
+      <tbody>{kump ? isi.map(barisKumpulan) : isi.map((r, ri) => <tr key={ri} className={ri % 2 ? 'bg-slate-50' : ''}>{Array.from({ length: n }, (_, c) => <td key={c} className={`border border-slate-300 px-2 py-1 align-top ${c === 0 ? 'font-semibold' : ''}`}>{r[c] ?? ''}</td>)}</tr>)}</tbody>
     </table>
   )
 }

@@ -1,5 +1,5 @@
 import { HARI, WARNA_JENIS, type BulanTakwim } from './takwim'
-import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, pelanPusing, pisahPenutup, tulisanBesar, tutupHalaman } from './imejBuku'
+import { adalahAluan, adalahRangkap, halamanSendiri, huraiRangkap, imejSebelah, kumpulanJadual, pelanPusing, pisahPenutup, tulisanBesar, tutupHalaman } from './imejBuku'
 import { ayatKulit, paletIkut, petik, warnaBahagian, type RekaBuku } from './tema'
 import { tajukBab, unitBab, type KumpulanGuruBuku } from './buku'
 import type { Konteks } from './indeks'
@@ -413,7 +413,7 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
   const pl = paletIkut(reka?.palet)
   const mula = 1  // Bab 1 = Pengenalan (sentiasa ada); bab bidang bermula Bab 2
   const D = await import('docx')
-  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType, HeadingLevel, PageBreak, TableOfContents, VerticalAlign } = D
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType, HeadingLevel, PageBreak, TableOfContents, TextDirection, VerticalAlign } = D
   const garis = { style: BorderStyle.SINGLE, size: 4, color: '7A8BA6' }
   const sempadan = { top: garis, bottom: garis, left: garis, right: garis }
   const tiada = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
@@ -574,17 +574,28 @@ export async function keWordBuku(s: Sekolah, data: BidangEksport[], carta: Carta
             if (!s.j) { s.b.forEach((b) => anak.push(new Paragraph({ keepNext: s !== seg[seg.length - 1], spacing: { before: 60, after: 60 }, children: [new TextRun({ text: b, bold: s === seg[0] && b === b.toUpperCase(), color: s === seg[0] && b === b.toUpperCase() ? warna : undefined })] }))); continue }
             const sel = s.b.map((b) => b.split('|').map((c) => c.trim()))
             const n = Math.max(...sel.map((r) => r.length))
+            const kump = kumpulanJadual(sel[0], sel.slice(1))
             const utuh = sel.length <= 24 // jadual pendek tidak dipotong antara muka surat
             anak.push(new Table({
               width: { size: 100, type: WidthType.PERCENTAGE },
-              rows: sel.map((r, ri) => new TableRow({
-                tableHeader: ri === 0, cantSplit: true,
-                children: Array.from({ length: n }, (_, c) => new TableCell({
-                  borders: sempadan,
-                  shading: ri === 0 ? { type: ShadingType.CLEAR, fill: warna, color: 'auto' } : undefined,
-                  children: [new Paragraph({ keepNext: utuh && ri < sel.length - 1, children: [new TextRun({ text: r[c] ?? '', bold: ri === 0 || c === 0, color: ri === 0 ? 'FFFFFF' : undefined, size: 19 })] })],
-                })),
-              })),
+              rows: sel.map((r, ri) => {
+                const k = ri > 0 ? kump?.find((x) => ri - 1 >= x.mula && ri - 1 < x.mula + x.bil) : undefined
+                const labelK = k && ri - 1 === k.mula ? [new TableCell({
+                  borders: sempadan, rowSpan: k.bil, verticalAlign: VerticalAlign.CENTER,
+                  textDirection: k.bil > 2 ? TextDirection.BOTTOM_TO_TOP_LEFT_TO_RIGHT : undefined,
+                  shading: { type: ShadingType.CLEAR, fill: k.warna.kuat, color: 'auto' },
+                  children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: k.bil > 2 ? `KUMPULAN ${k.nama}` : k.nama, bold: true, color: 'FFFFFF', size: 19 })] })],
+                })] : []
+                const mula = k ? 1 : 0
+                return new TableRow({
+                  tableHeader: ri === 0, cantSplit: true,
+                  children: [...labelK, ...Array.from({ length: n - mula }, (_, i) => i + mula).map((c) => new TableCell({
+                    borders: sempadan,
+                    shading: ri === 0 || k ? { type: ShadingType.CLEAR, fill: k ? k.warna.lembut : warna, color: 'auto' } : undefined,
+                    children: [new Paragraph({ keepNext: utuh && ri < sel.length - 1, children: [new TextRun({ text: r[c] ?? '', bold: ri === 0 || c === mula, color: ri === 0 ? 'FFFFFF' : undefined, size: 19 })] })],
+                  }))],
+                })
+              }),
             }))
             anak.push(new Paragraph({ spacing: { after: 60 }, children: [] }))
           }

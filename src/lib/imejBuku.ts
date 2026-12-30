@@ -67,3 +67,23 @@ export function huraiRangkap(isi: string): BahagianRangkap[] {
     return { subtajuk, jenis: baris.length > 1 && baris.every((x) => x.length <= 60) ? 'rangkap' : 'biasa', baris }
   })
 }
+
+/** Warna blok kumpulan (jadual yang lajur pertamanya "Kum."): `kuat` = label kumpulan, `lembut` = latar baris. */
+export const WARNA_KUMPULAN = [
+  { kuat: '2B50C8', lembut: 'DDE6FC' },
+  { kuat: 'C62828', lembut: 'FBE0E0' },
+  { kuat: 'A87400', lembut: 'FDF0C4' },
+  { kuat: '0F7B5F', lembut: 'D8F1E7' },
+]
+export interface KumpulanJadual { nama: string; mula: number; bil: number; warna: (typeof WARNA_KUMPULAN)[number] }
+/** Kumpulan baris berturutan dalam jadual yang lajur pertamanya "Kum." / "Kumpulan". null = jadual biasa. */
+export function kumpulanJadual(kepala: string[], isi: string[][]): KumpulanJadual[] | null {
+  if (!/^kum(\.|pulan)?$/i.test(kepala[0] ?? '') || !isi.length || isi.some((r) => !r[0])) return null
+  const k: KumpulanJadual[] = []
+  isi.forEach((r, i) => {
+    const akhir = k[k.length - 1]
+    if (akhir && akhir.nama === r[0]) akhir.bil++
+    else k.push({ nama: r[0], mula: i, bil: 1, warna: WARNA_KUMPULAN[k.length % WARNA_KUMPULAN.length] })
+  })
+  return k
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adalahAluan, pelanPusing, halamanSendiri, huraiRangkap, imejSebelah, pisahPenutup, saizDataUrl, tutupHalaman } from './imejBuku'
+import { adalahAluan, pelanPusing, halamanSendiri, huraiRangkap, imejSebelah, kumpulanJadual, pisahPenutup, saizDataUrl, tutupHalaman } from './imejBuku'
 import { binaCarta, kadCarta, kumpul, namaDalamCarta } from './eksport'
 import { binaDemo } from './demo'
 import { binaKonteks } from './indeks'
@@ -66,5 +66,17 @@ describe('Carta organisasi', () => {
     expect(new Set(nama).size).toBe(nama.length)
     expect(kad.map((x) => x.tajuk).join(' & ').split(' & ')).toEqual(expect.arrayContaining([...c.cabang.map((x) => x.bidang), 'PK Petang']))
     expect(namaDalamCarta('PPKI – JK PLC')).toBe('JK PLC')
+  })
+})
+
+describe('kumpulanJadual', () => {
+  it('kumpulkan baris berturutan dan beri warna berbeza', () => {
+    const k = kumpulanJadual(['Kum.', 'Nama guru'], [['1', 'A'], ['1', 'B'], ['2', 'C']])!
+    expect(k.map((x) => [x.nama, x.mula, x.bil])).toEqual([['1', 0, 2], ['2', 2, 1]])
+    expect(k[0].warna).not.toEqual(k[1].warna)
+  })
+  it('jadual biasa tidak terkesan', () => {
+    expect(kumpulanJadual(['Bil', 'Nama'], [['1', 'A']])).toBeNull()
+    expect(kumpulanJadual(['Kum.', 'Nama'], [['1', 'A'], ['', 'B']])).toBeNull()
   })
 })
