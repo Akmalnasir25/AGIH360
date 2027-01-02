@@ -80,7 +80,7 @@ function JadualTeks({ baris, w }: { baris: string[]; w: string }) {
     return (
       <tr key={ri} style={{ background: hex(k.warna.lembut), ...X }}>
         {ri === k.mula && <td rowSpan={k.bil} className="border border-slate-300 p-0 text-center align-middle font-extrabold text-white tracking-widest" style={{ background: hex(k.warna.kuat), ...X }}><span className="inline-block whitespace-nowrap" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{k.bil > 2 ? `KUMPULAN ${k.nama}` : k.nama}</span></td>}
-        {Array.from({ length: n - 1 }, (_, c) => <td key={c} className={`border border-slate-300 px-2 py-1 align-top ${c === 0 ? 'font-semibold' : ''}`} style={atas}>{r[c + 1] ?? ''}</td>)}
+        {Array.from({ length: n - 1 }, (_, c) => <td key={c} className={`border border-slate-300 px-2 py-[2.5px] align-top ${c === 0 ? 'font-semibold' : ''} ${/^\d+\s.*–/.test(r[c + 1] ?? '') ? 'whitespace-nowrap' : ''}`} style={atas}>{r[c + 1] ?? ''}</td>)}
       </tr>
     )
   }
